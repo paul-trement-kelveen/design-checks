@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Peak velocity pressure after EN 1991-1-4:2005 (Eurocode 1, wind actions),
 section 4, and the net pressure on a surface.
 
@@ -77,6 +78,11 @@ def parse_wind_parameters(raw, source=""):
         zmin, s1 = datafiles.sourced(entry, "zmin_m", path, errors, datafiles.positive)
         if name is not None and name.strip().upper() in categories:
             errors.append("%s.name: duplicate '%s'" % (path, name))
+        if (len(errors) == n and z0 is not None and zmin is not None
+                and not float(zmin) > float(z0)):
+            # ln(z / z0) must stay positive down to zmin: (4.4) and (4.7)
+            errors.append("%s.zmin_m: must be greater than z0_m (%g), got %g"
+                          % (path, float(z0), float(zmin)))
         if len(errors) > n:
             continue
         key = name.strip().upper()

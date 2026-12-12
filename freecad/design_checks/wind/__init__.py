@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Wind check: checks in one step that a solid part withstands a uniform
 wind pressure on one face (linear elastic FEM with Gmsh and CalculiX).
 

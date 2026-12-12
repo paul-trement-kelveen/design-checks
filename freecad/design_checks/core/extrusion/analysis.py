@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Measurements of an extrusion cross-section given as polygons.
 
 Pure Python, standard library only. See README.md for the method of each
@@ -482,6 +483,7 @@ def analyze(outer, holes=(), limits=None, density=2700.0, bar_length_m=6.0,
     perimeter = sec.perimeter
     mass_per_m = area * 1e-6 * density
     bar_mass = mass_per_m * bar_length_m
+    # mm / (mm2 x g/mm3) = mm2/g
     shape_factor = perimeter / (area * SHAPE_FACTOR_DENSITY_G_MM3)
     cx, cy, rad = min_enclosing_circle(sec.outer)
     ccd = 2.0 * rad
@@ -504,7 +506,7 @@ def analyze(outer, holes=(), limits=None, density=2700.0, bar_length_m=6.0,
         "perimeter": Measure("perimeter", perimeter, "mm"),
         "mass_per_length": Measure("mass_per_length", mass_per_m, "kg/m"),
         "bar_mass": Measure("bar_mass", bar_mass, "kg"),
-        "shape_factor": Measure("shape_factor", shape_factor, "mm3/g"),
+        "shape_factor": Measure("shape_factor", shape_factor, "mm2/g"),
         "ccd": Measure("ccd", ccd, "mm", (cx, cy)),
         "cavities": Measure("cavities", float(len(sec.holes)), ""),
         "min_wall": Measure("min_wall", wmin.thickness if wmin else None, "mm",
@@ -546,7 +548,7 @@ def analyze(outer, holes=(), limits=None, density=2700.0, bar_length_m=6.0,
     if limits.shape_factor_typical is not None:
         lo, hi = limits.shape_factor_typical
         sf_msg += "; typical values %g to %g, higher is more difficult" % (lo, hi)
-    checks.append(Check("Shape factor", shape_factor, "mm3/g", None, "info", sf_msg,
+    checks.append(Check("Shape factor", shape_factor, "mm2/g", None, "info", sf_msg,
                         None, limits.source("shape_factor")))
     checks.append(Check("Closed cavities", float(len(sec.holes)), "", None, "info"))
     checks.append(Check("Classification: " + classification, None, "", None, "info", cls_msg,

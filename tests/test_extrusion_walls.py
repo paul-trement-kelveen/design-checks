@@ -1,5 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Wall thickness on shapes whose thickness is known by construction."""
+
+try:  # package tests (discover -s tests -t .) or top-level modules (-s tests)
+    from . import _repo, shapes  # noqa: F401
+except ImportError:
+    import _repo, shapes  # noqa: F401
 
 import math
 import unittest
@@ -7,7 +13,6 @@ import unittest
 from freecad.design_checks.core.extrusion import Section, analyze, wall_samples
 from freecad.design_checks.core.extrusion.geometry import SegmentGrid
 
-from . import shapes
 
 
 def walls(outer, holes=()):

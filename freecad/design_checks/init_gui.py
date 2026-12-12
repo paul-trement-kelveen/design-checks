@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Workbench registration (loaded by FreeCAD in GUI mode only)."""
 
 import FreeCADGui as Gui

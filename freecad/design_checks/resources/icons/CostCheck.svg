@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<!-- Copyright (C) 2026 Paul Trément -->
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
   <!-- a block (the part) -->
   <path d="M 6 30 L 22 22 L 38 30 L 22 38 Z" fill="#c4ccd4" stroke="#2e3436" stroke-width="1.5" stroke-linejoin="round"/>

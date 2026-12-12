@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """From FreeCAD geometry to the measurement engine.
 
 Input: a planar face (with holes), a prismatic solid (its largest planar

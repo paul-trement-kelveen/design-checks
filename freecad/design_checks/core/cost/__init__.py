@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Cost tool engine: cost data, cost models and report.
 
 Pure Python, standard library only: no FreeCAD. Parts are given as

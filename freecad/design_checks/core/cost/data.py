@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """The user's cost data: materials, processes, purchased parts.
 
 The data lives in a JSON file (schema in README.md). `parse_data` checks a

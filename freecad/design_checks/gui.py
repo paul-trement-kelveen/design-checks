@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Registration of every command of the workbench (GUI mode only), and the
 "Data files" panel shared by the tools."""
 

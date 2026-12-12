@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Peak velocity pressure after EN 1991-1-4, recomputed by hand.
 
 Each case writes the chain of the standard step by step with the numbers:
@@ -7,6 +8,11 @@ Each case writes the chain of the standard step by step with the numbers:
 (4.8) qp = [1 + 7 Iv] . 0.5 . rho . vm^2, with the recommended values
 rho = 1.25 kg/m3, kI = co = cdir = cseason = 1 unless stated.
 """
+
+try:  # package tests (discover -s tests -t .) or top-level modules (-s tests)
+    from . import _repo  # noqa: F401
+except ImportError:
+    import _repo  # noqa: F401
 
 import unittest
 

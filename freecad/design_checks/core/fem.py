@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """What the finite element tools (wind, thermal, torsion) have in common,
 without FreeCAD: the limits of the verdict, the stress and deflection
 checks, and the post-processing of nodal results (small vector algebra).
@@ -93,16 +94,62 @@ def deflection_check(name, value, at, limits, message=""):
                  (message + "; " + text) if message else text, at, "L / n, user choice")
 
 
+def face_list(refs, what="fixed_faces", pairs=False):
+    """A list of face references from what the user gave: None (no face),
+    one reference ("FaceN", a 1-based index or a face object) or a list of
+    them. With pairs=True (several parts) a (part index, face) pair is a
+    reference, but only inside a list: a bare 2-tuple such as (1, 2) is
+    refused as ambiguous (faces 1 and 2, or face 2 of part 1?)."""
+    if refs is None:
+        return []
+    if isinstance(refs, tuple):
+        if pairs and len(refs) == 2 and isinstance(refs[0], int) and \
+                not isinstance(refs[0], bool):
+            raise ValueError(
+                "%s=%r is ambiguous: write [%r] for face %r of part %r, or a list of "
+                "faces of the assembly such as [%r, %r]"
+                % (what, refs, refs, refs[1], refs[0], refs[0], refs[1]))
+        refs = list(refs)
+    if not isinstance(refs, list):
+        return [refs]
+    for r in refs:
+        if isinstance(r, tuple) and not pairs:
+            raise ValueError("%s: a (part, face) pair %r is only for several parts"
+                             % (what, r))
+        if isinstance(r, list):
+            raise ValueError("%s: nested list %r; give a flat list of faces" % (what, r))
+    return refs
+
+
+def boundary_block(supports):
+    """CalculiX *BOUNDARY lines holding nodes: supports is [(node id,
+    (fix_x, fix_y, fix_z)), ...]; one line per blocked direction, zero
+    displacement."""
+    lines = ["** Minimal supports (Design Checks): node, first dof, last dof", "*BOUNDARY"]
+    for node, fix in supports:
+        for k, f in enumerate(fix):
+            if f:
+                lines.append("%d,%d,%d" % (int(node), k + 1, k + 1))
+    return lines
+
+
+def insert_before_step(text, lines):
+    """Insert lines in a CalculiX input before its first *STEP card (in
+    the model definition, where fixed boundary conditions hold for every
+    step). Raises ValueError when the input has no *STEP."""
+    out = text.splitlines()
+    for i, line in enumerate(out):
+        if line.strip().upper().startswith("*STEP"):
+            return "\n".join(out[:i] + list(lines) + out[i:]) + "\n"
+    raise ValueError("no *STEP card in the CalculiX input")
+
+
 # ---------------------------------------------------------------------------
 # Vector algebra on nodal results (tuples of 3 floats)
 # ---------------------------------------------------------------------------
 
 def sub(a, b):
     return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
-
-
-def add(a, b):
-    return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
 
 
 def scale(a, k):
@@ -241,6 +288,6 @@ def twist_angle(points, displacements, axis):
     return num / den
 
 
-__all__ = ["Limits", "add", "bounding_box_elongation", "cross", "deflection_check", "dot",
-           "norm", "rank", "remove_rigid_motion", "scale", "solve3", "stress_checks", "sub",
-           "twist_angle", "unit"]
+__all__ = ["Limits", "boundary_block", "bounding_box_elongation", "cross", "deflection_check",
+           "dot", "face_list", "insert_before_step", "norm", "rank", "remove_rigid_motion",
+           "scale", "solve3", "stress_checks", "sub", "twist_angle", "unit"]

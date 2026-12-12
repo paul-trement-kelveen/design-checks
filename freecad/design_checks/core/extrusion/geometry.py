@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Planar geometry helpers in pure Python (standard library only).
 
 Polygons ("rings") are lists of (x, y) tuples in millimetres, without a
@@ -60,23 +61,6 @@ def ring_perimeter(ring):
     n = len(ring)
     return sum(math.hypot(ring[(i + 1) % n][0] - ring[i][0],
                           ring[(i + 1) % n][1] - ring[i][1]) for i in range(n))
-
-
-def point_in_ring(pt, ring):
-    """Even-odd point in polygon test."""
-    x, y = pt
-    inside = False
-    n = len(ring)
-    j = n - 1
-    for i in range(n):
-        xi, yi = ring[i]
-        xj, yj = ring[j]
-        if (yi > y) != (yj > y):
-            xc = xi + (y - yi) * (xj - xi) / (yj - yi)
-            if x < xc:
-                inside = not inside
-        j = i
-    return inside
 
 
 def bounding_box(points):

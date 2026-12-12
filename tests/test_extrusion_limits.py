@@ -1,6 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Default limits (AAC manual 2023, AEC design tips): values computed by
 hand from the tables given in README.md."""
+
+try:  # package tests (discover -s tests -t .) or top-level modules (-s tests)
+    from . import _repo, shapes  # noqa: F401
+except ImportError:
+    import _repo, shapes  # noqa: F401
 
 import math
 import unittest
@@ -9,7 +15,6 @@ from freecad.design_checks.core.extrusion import (CURVE_DEEP, CURVE_HOLLOW, CURV
                                           analyze, default_limits, interpolate_curve,
                                           lookup_tier)
 
-from . import shapes
 
 
 def min_wall(outer, holes=(), alloy="6060"):
@@ -49,6 +54,16 @@ class Graph1(unittest.TestCase):
         self.assertIn("x 1.25", c61.message)
         c05, _ = min_wall(*shapes.rect_tube(100, 50, 1), alloy="6005a")
         self.assertAlmostEqual(c05.limit, c61.limit, places=9)
+
+    def test_alloy_choices(self):
+        # The panel lists the alloys of the limits file (it was fixed to 6060).
+        lim = default_limits()
+        self.assertEqual(lim.alloys(), ["6060", "6063", "6005A", "6061", "6351", "6082"])
+        self.assertEqual(lim.default_alloy(), "6060")
+        self.assertEqual(Limits(alloy_factors={"6082": 1.25, "6061": 1.25}).default_alloy(),
+                         "6082")
+        self.assertEqual(Limits().alloys(), [])
+        self.assertEqual(Limits().default_alloy(), "6060")
 
     def test_unknown_alloy(self):
         with self.assertRaises(ValueError) as ctx:

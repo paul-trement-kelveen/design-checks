@@ -1,5 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Verdict logic, limits, materials and text report (no FreeCAD)."""
+
+try:  # package tests (discover -s tests -t .) or top-level modules (-s tests)
+    from . import _repo  # noqa: F401
+except ImportError:
+    import _repo  # noqa: F401
 
 import json
 import unittest

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Extrusion tool engine: measurements of a cross-section and grading.
 
 Pure Python, standard library only: no FreeCAD, no numpy. The section is

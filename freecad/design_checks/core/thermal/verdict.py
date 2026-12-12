@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Results, verdict and report of the thermal tool.
 
 Two load cases, chosen by the user:
@@ -37,7 +38,7 @@ RESERVATIONS = (
     "is a warning: check the real fixing.",
 )
 RESERVATION_FREE = (
-    "No fixed face: the tool held the part on 3 vertices blocking only the 6 rigid "
+    "No fixed face: the tool held the part on 3 mesh nodes blocking only the 6 rigid "
     "body motions (statically determinate, no reaction under a free expansion, so no "
     "stress from them); displacements are given after removing the best-fit rigid "
     "motion about the centre of the nodes.")
@@ -223,4 +224,5 @@ class ThermalReport(CheckReport):
         return "\n".join(lines)
 
 
-__all__ = ["CASES", "PEAK_NOTE", "RESERVATIONS", "STATUSES", "ThermalReport", "ThermalResults", "evaluate"]
+__all__ = ["CASES", "PEAK_NOTE", "RESERVATIONS", "STATUSES", "ThermalReport", "ThermalResults",
+           "evaluate"]

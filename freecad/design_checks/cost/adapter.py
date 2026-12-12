@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """From a FreeCAD document to the costing engine.
 
 - Cost assignments are custom properties of the objects, in the property
@@ -166,6 +167,11 @@ def _refers(value, obj_key):
     return False
 
 
+def _is_draft_clone(obj):
+    proxy = getattr(obj, "Proxy", None)
+    return getattr(proxy, "Type", "") == "Clone"
+
+
 def _consumed(obj):
     """True when obj is the input of another shape feature (Base or Tool of a
     boolean, base of an extrusion, base feature of a body...): its shape
@@ -176,6 +182,8 @@ def _consumed(obj):
     for p in obj.InList:
         if _is_link(p) or _is_container(p) or _type(p) == "App::LinkElement":
             continue
+        if _is_draft_clone(p):
+            continue  # a clone is a part of its own: its original stays a part
         if _type(p).startswith("PartDesign::") and _type(p) != "PartDesign::Body":
             continue
         try:
@@ -251,7 +259,13 @@ class _Walker:
             n = getattr(obj, "ElementCount", 0) or 0
             count = n if n > 0 else 1
         if _assigned(a):
-            self.leaf(obj, mult * count, a)
+            shape_of = obj
+            if _is_link(obj) and count > 1:
+                # A link array: its shape holds every element; one element
+                # is measured, the quantity counts the elements.
+                elements = getattr(obj, "ElementList", None) or []
+                shape_of = _linked(obj) or (elements[0] if elements else obj)
+            self.leaf(obj, mult * count, a, shape_of)
             return
         if _is_link(obj):
             target = _linked(obj)
@@ -269,7 +283,9 @@ class _Walker:
         if _has_solid(obj):
             self.leaf(obj, mult, a)
 
-    def leaf(self, obj, qty, a):
+    def leaf(self, obj, qty, a, shape_of=None):
+        """A costed part: obj carries the assignment, shape_of (default obj)
+        the shape of one unit."""
         key = _full(obj)
         if key in self.parts:
             self.parts[key].quantity += qty
@@ -282,7 +298,8 @@ class _Walker:
         if a["cut_length_mm"] is not None:
             p.cut_length_mm = a["cut_length_mm"]
             p.cut_length_source = "given (CostCutLength)"
-        _measure(p, obj, self.needs(p) if self.needs else None)
+        _measure(p, shape_of if shape_of is not None else obj,
+                 self.needs(p) if self.needs else None)
         self.parts[key] = p
 
 

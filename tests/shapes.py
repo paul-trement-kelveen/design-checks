@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Generic test sections (mm). Outer contours counter-clockwise unless
 stated; the engine normalises orientation anyway."""
 

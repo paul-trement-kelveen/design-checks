@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Thermal check: command and task panel (imported in GUI mode only).
 
 The materials come from the materials data file in use (preferences, else
 the file shipped with the extension)."""
 
 import FreeCAD as App
-import FreeCADGui as Gui
 
 from .. import bridge
 from .. import fem_gui as fg
@@ -77,7 +77,7 @@ class ThermalCheckTaskPanel(ui.ResultPanel):
         grid.addWidget(ui.button("Add selected as fixed", self._add_fixed), 0, 1)
         grid.addWidget(ui.button("Clear", self._clear_fixed), 1, 1)
         free = ui.detail_label()
-        free.setText("No fixed face: free expansion; the tool holds the part on 3 vertices "
+        free.setText("No fixed face: free expansion; the tool holds the part on 3 mesh nodes "
                      "that block only its rigid body motions (no stress from them).")
         grid.addWidget(free, 2, 0, 1, 2)
         return box
@@ -271,8 +271,8 @@ class ThermalCheckCommand:
         return App.ActiveDocument is not None
 
     def Activated(self):
-        if Gui.Control.activeDialog():
-            Gui.Control.closeDialog()
+        if ui.busy(TOOL):
+            return
         try:
             panel = ThermalCheckTaskPanel()
         except ValueError as exc:  # a data file in use is invalid
@@ -292,7 +292,7 @@ class ThermalCheckCommand:
                         panel._add_part(o)
             except ValueError:
                 pass
-        Gui.Control.showDialog(panel)
+        ui.show_panel(panel, TOOL)
 
 
 COMMANDS = {"DesignChecks_Thermal": ThermalCheckCommand()}

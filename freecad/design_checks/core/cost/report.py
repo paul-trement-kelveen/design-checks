@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Report content and serialisation (text, CSV, dict).
 
 Every amount of a line is per assembly: the line cost of a part used
@@ -111,6 +112,14 @@ def _money(v):
 
 def _mass(v):
     return "-" if v is None else "%.3f" % v
+
+
+def _cell(text):
+    """A text cell of the CSV: a leading = + - @ (or tab, carriage return)
+    would be read as a formula by a spreadsheet; an apostrophe keeps it a
+    text."""
+    text = "" if text is None else str(text)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
 def _num(v):
@@ -248,11 +257,13 @@ class Report:
         w = csv.writer(buf, lineterminator="\n")
         w.writerow(self.CSV_COLUMNS)
         for ln in self.lines:
-            w.writerow((ln.label, ln.key, ln.quantity, ln.status, ln.kind, ln.material,
+            w.writerow((_cell(ln.label), _cell(ln.key), ln.quantity, ln.status, ln.kind,
+                        _cell(ln.material),
                         _num(ln.unit_mass_kg), _num(ln.total_mass_kg),
                         _num(ln.material_cost), _num(ln.purchase_cost), _num(ln.process_cost),
                         _num(ln.setup_cost), _num(ln.total_cost), _num(ln.unit_cost),
-                        _num(self.share(ln)), self.currency, ln.basis, ln.message))
+                        _num(self.share(ln)), _cell(self.currency), _cell(ln.basis),
+                        _cell(ln.message)))
         w.writerow(("TOTAL per assembly", "", "", "complete" if self.complete else "incomplete",
                     "", "", "", _num(self.total_mass_kg), "", "", "", "",
                     _num(self.total_cost), "", "1.0" if self.total_cost > 0 else "",

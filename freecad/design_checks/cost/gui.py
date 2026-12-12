@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Cost check: commands and task panels (imported in GUI mode only).
 
 - DesignChecks_CostAssign: record a material, processes or a purchased
@@ -19,6 +20,7 @@ from .. import bridge
 from .. import gui_common as ui
 from .. import preferences
 from ..core.cost import DataError, load_data
+from ..core.cost.assignment import SEVERAL, edits, merge_assignments
 from . import DISCLAIMER, ICON_PATH, estimate
 from .adapter import assign, clear_assignment, read_assignment
 
@@ -193,13 +195,18 @@ class ReportTaskPanel(ui.ResultPanel):
 # ---------------------------------------------------------------------------
 
 class AssignTaskPanel(ui.TaskPanel):
+    """Assignment of one or several objects. The panel shows what the
+    objects have in common ("(several values)" where they differ) and
+    writes back only the fields the user changed."""
+
     NONE = "(none)"
 
     def __init__(self, objects, data):
         super().__init__("Cost assignment", ICON_PATH)
         self.objects = objects
         self.data = data
-        current = read_assignment(objects[0])
+        self.changed = set()
+        current = merge_assignments(read_assignment(o) for o in objects)
         layout = self.layout
         names = ", ".join(o.Label for o in objects)
         head = QtWidgets.QLabel("<b>%d object(s):</b> %s" % (len(objects), names))
@@ -214,20 +221,31 @@ class AssignTaskPanel(ui.TaskPanel):
         self.purchased.addItems([self.NONE] + list(data.purchased_parts))
         self._select(self.purchased, current["purchased"])
         form.addRow("or purchased part:", self.purchased)
-        self.material.currentIndexChanged.connect(self._material_changed)
-        self.purchased.currentIndexChanged.connect(self._purchased_changed)
         layout.addLayout(form)
         layout.addWidget(QtWidgets.QLabel("Processes (checked ones, in this order):"))
         self.processes = QtWidgets.QListWidget()
-        names = list(current["processes"]) + [n for n in data.processes
-                                               if n not in current["processes"]]
+        several = current["processes"] == SEVERAL
+        shown = [] if several else list(current["processes"])
+        if several:
+            for o in objects:
+                shown += [n for n in read_assignment(o)["processes"] if n not in shown]
+            note = QtWidgets.QLabel(
+                SEVERAL + ": the objects have different processes; they are kept unless you "
+                "change the list, which then replaces them on every object (only the checked "
+                "ones).")
+            note.setWordWrap(True)
+            layout.addWidget(note)
+        names = shown + [n for n in data.processes if n not in shown]
         for n in names:
             known = n in data.processes
             item = QtWidgets.QListWidgetItem(n if known else "%s (not in the data file)" % n)
             item.setData(QtCore.Qt.UserRole, n)
             item.setFlags(item.flags() | QtCore.Qt.ItemIsUserCheckable)
-            item.setCheckState(QtCore.Qt.Checked if n in current["processes"]
-                               else QtCore.Qt.Unchecked)
+            if several:
+                state = QtCore.Qt.PartiallyChecked if n in shown else QtCore.Qt.Unchecked
+            else:
+                state = QtCore.Qt.Checked if n in shown else QtCore.Qt.Unchecked
+            item.setCheckState(state)
             if known:
                 p = data.processes[n]
                 item.setToolTip("model %s, rate %g per %s, setup %g"
@@ -244,14 +262,28 @@ class AssignTaskPanel(ui.TaskPanel):
         over.addRow("Hours per part (0 = data):", self.hours)
         layout.addLayout(over)
         layout.addWidget(ui.button("Remove the cost properties", self._clear))
+        # what the user changes (connected after the initial values)
+        self.material.currentIndexChanged.connect(self._material_changed)
+        self.purchased.currentIndexChanged.connect(self._purchased_changed)
+        self.processes.itemChanged.connect(lambda *_a: self.changed.add("processes"))
+        self.processes.model().rowsMoved.connect(lambda *_a: self.changed.add("processes"))
+        for box, name in ((self.extrusion, "extrusion_length_mm"),
+                          (self.cut, "cut_length_mm"), (self.hours, "hours")):
+            box.valueChanged.connect(lambda _v, n=name: self.changed.add(n))
 
     @staticmethod
     def _spin(value, suffix, decimals=3):
         s = QtWidgets.QDoubleSpinBox()
-        s.setRange(0.0, 1e9)
         s.setDecimals(decimals)
         s.setSuffix(suffix)
-        s.setValue(value or 0.0)
+        if value == SEVERAL:
+            # the minimum shows the special text: -1 means "unchanged"
+            s.setRange(-1.0, 1e9)
+            s.setSpecialValueText(SEVERAL)
+            s.setValue(-1.0)
+        else:
+            s.setRange(0.0, 1e9)
+            s.setValue(value or 0.0)
         return s
 
     def _select(self, combo, name):
@@ -262,11 +294,13 @@ class AssignTaskPanel(ui.TaskPanel):
         combo.setCurrentIndex(combo.findText(name))
 
     def _material_changed(self, index):
-        if index > 0:
+        self.changed.add("material")
+        if index > 0 and self.material.currentText() != SEVERAL:
             self.purchased.setCurrentIndex(0)
 
     def _purchased_changed(self, index):
-        if index > 0:
+        self.changed.add("purchased")
+        if index > 0 and self.purchased.currentText() != SEVERAL:
             self.material.setCurrentIndex(0)
 
     def _value(self, combo):
@@ -277,9 +311,23 @@ class AssignTaskPanel(ui.TaskPanel):
         out = []
         for k in range(self.processes.count()):
             item = self.processes.item(k)
-            if item.checkState() == QtCore.Qt.Checked:
+            partial = item.checkState() == QtCore.Qt.PartiallyChecked
+            if partial and "processes" not in self.changed:
+                return SEVERAL
+            if item.checkState() == QtCore.Qt.Checked:  # half-checked once edited: not kept
                 out.append(item.data(QtCore.Qt.UserRole))
         return out
+
+    @staticmethod
+    def _number(box):
+        return SEVERAL if box.value() < 0 else box.value()
+
+    def values(self):
+        """The values shown in the panel (SEVERAL where left unchanged)."""
+        return {"material": self._value(self.material),
+                "purchased": self._value(self.purchased), "processes": self._checked(),
+                "extrusion_length_mm": self._number(self.extrusion),
+                "cut_length_mm": self._number(self.cut), "hours": self._number(self.hours)}
 
     def _clear(self):
         doc = self.objects[0].Document
@@ -293,11 +341,9 @@ class AssignTaskPanel(ui.TaskPanel):
         doc = self.objects[0].Document
         doc.openTransaction("Cost assignment")
         try:
+            changes = edits(self.changed, self.values())
             for o in self.objects:
-                assign(o, material=self._value(self.material),
-                       purchased=self._value(self.purchased), processes=self._checked(),
-                       extrusion_length=self.extrusion.value(), cut_length=self.cut.value(),
-                       hours=self.hours.value())
+                assign(o, **changes)
         except Exception as exc:
             doc.abortTransaction()
             QtWidgets.QMessageBox.warning(self.form, TOOL, str(exc))
@@ -324,9 +370,11 @@ class AssignCommand:
         return App.ActiveDocument is not None and bool(Gui.Selection.getSelection())
 
     def Activated(self):
+        if ui.busy(TOOL):
+            return
         data = _load(Gui.getMainWindow())
         if data is not None:
-            ui.show_panel(AssignTaskPanel(bridge.selected_objects(), data))
+            ui.show_panel(AssignTaskPanel(bridge.selected_objects(), data), TOOL)
 
 
 class EstimateCommand:
@@ -342,11 +390,13 @@ class EstimateCommand:
         return App.ActiveDocument is not None
 
     def Activated(self):
+        if ui.busy(TOOL):
+            return
         data = _load(Gui.getMainWindow())
         if data is None:
             return
         target = bridge.selected_objects() or App.ActiveDocument
-        ui.show_panel(ReportTaskPanel(target, data))
+        ui.show_panel(ReportTaskPanel(target, data), TOOL)
 
 
 class ChooseDataCommand:

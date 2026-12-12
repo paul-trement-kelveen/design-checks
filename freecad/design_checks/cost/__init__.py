@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Cost check: mass and estimated cost price of a part or an assembly, from
 a cost data file of your own.
 

@@ -33,11 +33,6 @@ Windows they are in FreeCAD's `bin` folder; elsewhere set their paths in
 the FEM preferences if FreeCAD does not find them). No extra Python
 package.
 
-If the former separate workbenches "Extrusion Check", "Wind Check" or
-"Cost Check" are installed, they can stay: the command names and the
-Python package differ (`freecad.design_checks`). Their preferences are not
-read (see "Data files").
-
 ## The workbench
 
 Menu `Design Checks` and one toolbar per tool:
@@ -177,10 +172,11 @@ the temperatures are yours (measured, or from a separate thermal study).
 1. Select the part(s) or the fixed face(s) and run `Thermal check`. Each
    part has its own material (materials data file, or the custom values).
 2. Fixed faces: fully fixed. **No fixed face** means free expansion: the
-   tool holds the part on 3 vertices (A: the lowest vertex, held along x, y
-   and z; B: the farthest vertex from A, held along the 2 axes other than
-   the main direction of AB; C: the farthest vertex from the line AB, held
-   along 1 axis). These 6 blocked components only stop the rigid body
+   tool holds the part on 3 nodes of the mesh (A: the node with the
+   smallest x, then the smallest y, then the smallest z, held along x, y
+   and z; B: the node farthest from A, held along the 2 axes other than the
+   main direction of AB; C: the node farthest from the line AB, held along
+   1 axis). Mesh nodes, not vertices: a full cylinder has only 2 vertices. These 6 blocked components only stop the rigid body
    motions (statically determinate: a free expansion needs no reaction, so
    they add no stress), and the displacements are reported after removing
    the best-fit rigid motion about the centre of the nodes.
@@ -273,19 +269,21 @@ buckling (lateral-torsional, local), fatigue or dynamic check.
 
 ## Accuracy of the finite element checks
 
-Integration test (`tests/freecad_integration.py`), same values on FreeCAD
+Integration test (`tests/freecad_integration.py`, thresholds about twice the
+gaps measured), same values on FreeCAD
 1.0.1, 1.1.0 and 26.3.0 except where noted. Aluminium: E = 70 GPa, nu = 0.3,
 alpha = 23e-6 /K; steel: E = 210 GPa, alpha = 12e-6 /K.
 
 | Case | Theory | Gap | Threshold |
 |---|---|---|---|
-| Wind: cantilever 500 x 50 x 20 mm, 10 kPa | Euler-Bernoulli deflection, stress, peak | -0.85 %, -0.83 %, -4.44 % | 10 % |
-| Wind: cantilever 1000 x 50 x 20 mm, self weight | deflection, stress | -0.61 %, -0.64 % | 10 % |
+| Wind: cantilever 500 x 50 x 20 mm, 10 kPa | Euler-Bernoulli deflection, stress, peak | -0.85 %, -0.83 %, -4.44 % | 2 %, 2 %, none (mesh dependent) |
+| Wind: cantilever 1000 x 50 x 20 mm, self weight | deflection, stress | -0.61 %, -0.64 % | 1.5 % |
 | Free bar 200 x 20 x 10 mm, dT = 50 K, no fixed face | `dL = alpha L dT` | +0.00 % (von Mises 0) | 0.5 % |
-| Same bar held at both ends | `sigma = E alpha dT` (mean, middle third) | +2.19 % | 10 % |
-| Cantilever plate 200 x 20 x 4 mm, faces +10 K / -10 K | `kappa = alpha dT / h`, tip `kappa L^2 / 2` | +2.46 % | 10 % |
-| Bi-metal cantilever, aluminium 2 mm under steel 2 mm, 200 mm, dT = 50 K | Timoshenko (1925), tip `kappa L^2 / 2` | +2.41 % (+2.42 % on 1.0) | 10 % |
-| Steel shaft d = 20 mm, L = 100 mm, 100 N.m | `theta = T L / (G J)`, `tau = T r / J` | +0.00 %, +1.74 % (+1.76 % on 26.3) | 10 % |
+| Free round bar d = 20 mm, L = 200 mm, dT = 50 K, no fixed face (supports on mesh nodes) | `dL = alpha L dT` | +0.00 % (von Mises 0) | 0.5 % |
+| Same bar held at both ends | `sigma = E alpha dT` (mean, middle third) | +2.19 % | 5 % |
+| Cantilever plate 200 x 20 x 4 mm, faces +10 K / -10 K | `kappa = alpha dT / h`, tip `kappa L^2 / 2` | +2.46 % | 5 % |
+| Bi-metal cantilever, aluminium 2 mm under steel 2 mm, 200 mm, dT = 50 K | Timoshenko (1925), tip `kappa L^2 / 2` | +2.41 % (+2.42 % on 1.0) | 5 % |
+| Steel shaft d = 20 mm, L = 100 mm, 100 N.m | `theta = T L / (G J)`, `tau = T r / J` | +0.00 %, +1.74 % (+1.76 % on 26.3) | 0.5 %, 4 % |
 | Aluminium tube 40 x 30 x 1.5 mm, L = 100 mm, 50 N.m, mesh 6 mm | Bredt: twist, shear stress mid long wall | -3.78 %, -4.71 % | 5 %, 10 % |
 | Tube 40 x 30 x 3 mm, L = 300 mm, slit along its length | stiffness against Bredt closed | 0.1723 (5.8 times more flexible) | below 0.2 |
 
@@ -304,7 +302,7 @@ stiffer than Bredt):
 
 | Tube 40 x 30 mm | Mesh | Nodes | Gap to Bredt |
 |---|---|---|---|
-| t = 3 mm, L = 300 mm (former case) | 10 mm | 5 807 | -6.28 % |
+| t = 3 mm, L = 300 mm (first case tried) | 10 mm | 5 807 | -6.28 % |
 | wall halved: t = 1.5 mm, L = 300 mm | 10 mm | 6 154 | -4.80 % |
 | length doubled: t = 3 mm, L = 600 mm | 12 mm | 7 921 | -6.59 % (-6.78 % at L = 300 mm, same mesh) |
 | t = 3 mm, L = 100 mm | 10 / 6 / 4 / 3 mm | 2 146 to 24 607 | -7.15 / -6.25 / -6.14 / -6.03 % |
@@ -362,11 +360,12 @@ face, holes included), `per_part`, `per_hour` (`CostHours`, else the
 process hours); a setup cost adds `setup_cost / B` per line. Unassigned or
 faulty lines are reported and left out of the totals, which are then
 flagged incomplete. The document walk follows App::Part, groups and
-App::Link (link arrays count `ElementCount`); inputs of a shape feature and
+App::Link (link arrays count `ElementCount`; an assignment on a link array
+is measured on one element); inputs of a shape feature and
 link targets are counted through the feature or the links. Known limits:
 one density per part; hidden parts and hidden link elements are counted; a
 container and one of its members selected together count the member
-twice; a Draft clone is its own part.
+twice; a Draft clone is its own part (its original stays one too).
 
 ## Data files
 
@@ -383,7 +382,7 @@ Shipped in `freecad/design_checks/data/`:
 you choose your own (it is checked before it is kept) or go back to the
 shipped one. The choice is stored in the FreeCAD user parameters,
 `BaseApp/Preferences/Mod/DesignChecks/<Tool>`: `Extrusion/LimitsFile`,
-`Wind/MaterialsFile`, `Wind/TerrainFile`, `Cost/DataFile`; empty = shipped
+`Materials/MaterialsFile`, `Wind/TerrainFile`, `Cost/DataFile`; empty = shipped
 file. The script functions use the same files when no limits, material
 set or data are given.
 
@@ -459,7 +458,7 @@ file.
 
 ### Cost data file
 
-UTF-8 JSON, the format of the former Cost Check (unchanged, version 1). It
+UTF-8 JSON, format version 1. It
 has no per-value source field: write sources in the notes, as the example
 does.
 
@@ -518,9 +517,16 @@ Unit tests (pure Python, no FreeCAD needed; FreeCAD's Python works):
 "C:/Program Files/FreeCAD 1.1/bin/python.exe" -m unittest discover -s tests -t .
 ```
 
+(`-m unittest discover -s tests`, without `-t .`, works too: each test module
+first makes `freecad.design_checks` the copy of this repository, never an
+installed one.)
+
 Integration test of the five tools (FreeCAD console, no GUI), from the
 repository root; it prints the gaps to theory (see "Accuracy of the finite
-element checks") and `INTEGRATION OK`:
+element checks") and `INTEGRATION OK`. It also checks that a calculation
+leaves the user's document as it was (same objects, none touched, active
+document back) and removes its temporary folder, even when the analysis
+document cannot be created:
 
 ```
 "C:/Program Files/FreeCAD 1.1/bin/freecadcmd.exe" tests/freecad_integration.py
@@ -546,5 +552,7 @@ metadata asks for FreeCAD 1.1 or later, the oldest release whose interface
 was tried.
 
 ## License
+
+Copyright (C) 2026 Paul Trément
 
 LGPL-2.1-or-later, see `LICENSE`.

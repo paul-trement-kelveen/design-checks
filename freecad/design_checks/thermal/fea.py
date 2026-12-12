@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """FreeCAD side of the thermal tool: a steady state thermomechanical
 analysis of CalculiX (heat conduction and displacements solved together)
 built with the shared runner of fem.py, in a temporary document.
@@ -26,7 +27,6 @@ def run_fea(parts, materials, fixed_faces, reference_temperature_c, final_temper
 
     parts: list of one-solid parts (document objects or shapes);
     materials: list of Materials, one per part. See thermal.check()."""
-    import Part
     shape, labels, solids = assembly(parts)
     several = len(solids) > 1
     if len(materials) != len(solids):
@@ -43,10 +43,7 @@ def run_fea(parts, materials, fixed_faces, reference_temperature_c, final_temper
             return assembly_face_names(shape, solids, ref)
         return [face_name(shape, ref)]
 
-    if fixed_faces is None or isinstance(fixed_faces, (str, int, Part.Face)) or \
-            (isinstance(fixed_faces, tuple) and len(fixed_faces) == 2
-             and isinstance(fixed_faces[0], int)):
-        fixed_faces = [] if fixed_faces is None else [fixed_faces]
+    fixed_faces = alg.face_list(fixed_faces, "fixed_faces", several)
     fixed = []
     for ref in fixed_faces:
         for n in names(ref):
@@ -82,15 +79,21 @@ def run_fea(parts, materials, fixed_faces, reference_temperature_c, final_temper
     if away_distance_mm is None:
         away_distance_mm = 2.0 * mesh_size_mm
 
-    supports = []
     support_text = []
-    if not fixed:
-        vertices = [tuple(v.Point) for v in shape.Vertexes]
-        supports = isostatic_supports(vertices)
-        for index, fix in supports:
-            support_text.append("Vertex%d (%s) held along %s"
-                                % (index + 1, ", ".join("%g" % c for c in vertices[index]),
+
+    def node_supports(fem_mesh):
+        """Minimal supports on 3 mesh nodes (a solid of revolution has too
+        few vertices: a full cylinder has 2)."""
+        ids = sorted(fem_mesh.Nodes)
+        pts = [tuple(fem_mesh.Nodes[i]) for i in ids]
+        chosen = isostatic_supports(pts)
+        out = []
+        for index, fix in chosen:
+            out.append((ids[index], fix))
+            support_text.append("node %d (%s) held along %s"
+                                % (ids[index], ", ".join("%g" % c for c in pts[index]),
                                    " ".join(a for a, f in zip("xyz", fix) if f)))
+        return out
 
     with FemRun(shape, work_dir, prefix="designchecks_thermal_") as run:
         doc, part = run.doc, run.part
@@ -103,14 +106,6 @@ def run_fea(parts, materials, fixed_faces, reference_temperature_c, final_temper
             run.add_material(materials[0], thermal=True)
         if fixed:
             run.add_fixed(fixed)
-        for k, (index, fix) in enumerate(supports):
-            d = run.objects_fem.makeConstraintDisplacement(doc, "Support%d" % (k + 1))
-            d.References = [(part, "Vertex%d" % (index + 1))]
-            for axis, f in zip("xyz", fix):
-                setattr(d, axis + "Free", not f)
-                if f:
-                    setattr(d, axis + "Displacement", "0 mm")
-            run.add(d)
         init = run.objects_fem.makeConstraintInitialTemperature(doc, "InitialTemperature")
         compat.set_initial_temperature(init, reference + KELVIN)
         run.add(init)
@@ -121,7 +116,7 @@ def run_fea(parts, materials, fixed_faces, reference_temperature_c, final_temper
             t.Temperature = "%r K" % (temp + KELVIN)
             run.add(t)
 
-        fem_mesh, result = run.run(mesh_size_mm)
+        fem_mesh, result = run.run(mesh_size_mm, None if fixed else node_supports)
 
         nodal = Nodal(fem_mesh, result)
         k_s = nodal.argmax(nodal.von_mises)

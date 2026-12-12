@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<!-- Copyright (C) 2026 Paul Trément -->
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
   <!-- wind lines -->
   <path d="M 4 14 L 26 14 C 32 14 32 6 27 6 M 4 24 L 34 24 M 4 34 L 22 34 C 28 34 28 42 23 42"

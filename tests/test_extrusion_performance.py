@@ -1,12 +1,17 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """The engine must handle a 2 000 point contour in less than 5 s."""
+
+try:  # package tests (discover -s tests -t .) or top-level modules (-s tests)
+    from . import _repo, shapes  # noqa: F401
+except ImportError:
+    import _repo, shapes  # noqa: F401
 
 import time
 import unittest
 
 from freecad.design_checks.core.extrusion import analyze
 
-from . import shapes
 
 BUDGET_S = 5.0
 

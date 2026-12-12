@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<!-- Copyright (C) 2026 Paul Trément -->
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
   <!-- thermometer -->
   <path d="M 10 8 A 4 4 0 0 1 18 8 L 18 34 A 8 8 0 1 1 10 34 Z" fill="#ffffff"

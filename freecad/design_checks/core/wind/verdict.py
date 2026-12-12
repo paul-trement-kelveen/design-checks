@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Verdict of the wind tool: maximum von Mises stress against fy / gamma_M
 and maximum deflection against L / n (Limits and the checks themselves are
 shared with the other finite element tools: core/fem.py)."""

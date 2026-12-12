@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Thermal check: deformation and stress of a part (or of several bonded
 parts of different materials) under a temperature change, linear elastic
 FEM with Gmsh and CalculiX (steady state thermomechanical analysis).
@@ -60,7 +61,7 @@ def check(solid, fixed_faces, material, reference_temperature_c, final_temperatu
     which must touch without a common volume.
     fixed_faces: faces fully fixed (all displacements zero), or an empty
     list for a free part (the tool then adds minimal supports on 3
-    vertices, which block the rigid body motions only and create no
+    mesh nodes, which block the rigid body motions only and create no
     stress). One part: "FaceN" names, 1-based indices or Part.Face objects.
     Several parts: (part index from 0, face) pairs, Part.Face objects, or
     "FaceN" names of the fused assembly.

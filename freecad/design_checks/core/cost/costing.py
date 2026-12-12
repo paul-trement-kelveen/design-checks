@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Cost of each part and of the whole assembly.
 
 Input: a list of PartInput (one per distinct part, with its quantity per

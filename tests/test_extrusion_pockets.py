@@ -1,12 +1,17 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Open pockets (semi-hollow features) with hand-computed values."""
+
+try:  # package tests (discover -s tests -t .) or top-level modules (-s tests)
+    from . import _repo, shapes  # noqa: F401
+except ImportError:
+    import _repo, shapes  # noqa: F401
 
 import math
 import unittest
 
 from freecad.design_checks.core.extrusion import Section, analyze, default_limits, find_pockets
 
-from . import shapes
 
 
 class Pockets(unittest.TestCase):

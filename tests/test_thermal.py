@@ -1,6 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Thermal tool without FreeCAD: hand formulas, minimal supports, nodal
 post-processing, verdict and report."""
+
+try:  # package tests (discover -s tests -t .) or top-level modules (-s tests)
+    from . import _repo  # noqa: F401
+except ImportError:
+    import _repo  # noqa: F401
 
 import json
 import math
@@ -20,6 +26,10 @@ ALU = Material("alu", 70000.0, 0.3, 2700.0, 150.0, "test", thermal_expansion_per
 STEEL = Material("steel", 210000.0, 0.3, 7850.0, 235.0, "test",
                  thermal_expansion_per_k=12e-6, thermal_conductivity_w_mk=50.0)
 BOX = [(x, y, z) for x in (0.0, 200.0) for y in (0.0, 20.0) for z in (0.0, 10.0)]
+
+
+def _add(a, b):
+    return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
 
 
 class Formulas(unittest.TestCase):
@@ -90,6 +100,49 @@ class Supports(unittest.TestCase):
         self.assertEqual(support_rank(isostatic_supports(tilted), tilted), 6)
 
 
+class NodeSupports(unittest.TestCase):
+    """Minimal supports on mesh nodes: a full cylinder has only 2 vertices,
+    its mesh nodes span the solid."""
+
+    def test_round_bar_nodes(self):
+        with self.assertRaises(ValueError):           # the 2 vertices of a cylinder
+            isostatic_supports([(0.0, 0.0, 0.0), (0.0, 0.0, 100.0)])
+        nodes = [(10 * math.cos(a), 10 * math.sin(a), z) for z in (0.0, 50.0, 100.0)
+                 for a in [k * math.pi / 4 for k in range(8)]]
+        s = isostatic_supports(nodes)
+        self.assertEqual(support_rank(s, nodes), 6)
+
+    def test_boundary_block(self):
+        lines = fem.boundary_block([(12, (True, True, True)), (40, (False, True, True)),
+                                    (7, (False, False, True))])
+        self.assertEqual(lines[1], "*BOUNDARY")
+        self.assertEqual(lines[2:], ["12,1,1", "12,2,2", "12,3,3", "40,2,2", "40,3,3",
+                                     "7,3,3"])
+        text = "*NODE\n1,0,0,0\n*STEP\n*STATIC\n*END STEP\n"
+        out = fem.insert_before_step(text, lines).splitlines()
+        self.assertLess(out.index("*BOUNDARY"), out.index("*STEP"))
+        self.assertEqual(out[0], "*NODE")
+        with self.assertRaises(ValueError):
+            fem.insert_before_step("*NODE\n", lines)
+
+
+class FaceReferences(unittest.TestCase):
+
+    def test_bare_pair_refused(self):
+        # Before: (1, 2) was taken as face 2 of part 1.
+        with self.assertRaises(ValueError) as cm:
+            fem.face_list((1, 2), "fixed_faces", pairs=True)
+        self.assertIn("ambiguous", str(cm.exception))
+        self.assertEqual(fem.face_list([(1, 2)], pairs=True), [(1, 2)])
+        self.assertEqual(fem.face_list((1, 2)), [1, 2])          # one part: faces 1 and 2
+        self.assertEqual(fem.face_list("Face1"), ["Face1"])
+        self.assertEqual(fem.face_list(None), [])
+        with self.assertRaises(ValueError):
+            fem.face_list([(0, "Face1")])                        # pair, one part
+        with self.assertRaises(ValueError):
+            fem.face_list([[1, 2]], pairs=True)
+
+
 class NodalAlgebra(unittest.TestCase):
 
     def test_rigid_motion_removed(self):
@@ -98,7 +151,7 @@ class NodalAlgebra(unittest.TestCase):
         t = (0.5, -0.1, 0.2)
         alpha_dt = 1e-3
         c = (100.0, 10.0, 5.0)
-        disp = [fem.add(fem.add(t, fem.cross(w, fem.sub(p, c))), fem.scale(fem.sub(p, c),
+        disp = [_add(_add(t, fem.cross(w, fem.sub(p, c))), fem.scale(fem.sub(p, c),
                                                                              alpha_dt))
                 for p in pts]
         out, t_fit, w_fit, c_fit = fem.remove_rigid_motion(pts, disp)
@@ -117,7 +170,7 @@ class NodalAlgebra(unittest.TestCase):
         center = (1.0, 2.0, 50.0)
         pts = [(1.0 + 10 * math.cos(a), 2.0 + 10 * math.sin(a), 50.0)
                for a in [k * 0.7 for k in range(9)]]
-        disp = [fem.add(fem.cross(fem.scale(axis, theta), fem.sub(p, center)), (0.1, 0.2, 0.3))
+        disp = [_add(fem.cross(fem.scale(axis, theta), fem.sub(p, center)), (0.1, 0.2, 0.3))
                 for p in pts]
         self.assertAlmostEqual(fem.twist_angle(pts, disp, axis), theta, places=12)
         self.assertAlmostEqual(fem.twist_angle(pts, disp, (0, 0, -2.0)), -theta,

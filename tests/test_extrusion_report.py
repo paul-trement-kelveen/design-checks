@@ -1,6 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Report content, grading and serialisation. Limit values here are
 arbitrary test values, not recommendations."""
+
+try:  # package tests (discover -s tests -t .) or top-level modules (-s tests)
+    from . import _repo, shapes  # noqa: F401
+except ImportError:
+    import _repo, shapes  # noqa: F401
 
 import json
 import math
@@ -8,7 +14,6 @@ import unittest
 
 from freecad.design_checks.core.extrusion import CornerRadii, analyze, default_limits
 
-from . import shapes
 
 
 class Measures(unittest.TestCase):
@@ -43,7 +48,7 @@ class Grading(unittest.TestCase):
         r = analyze(shapes.rectangle(40, 20), limits=default_limits())
         c = r.check_named("Shape factor")
         self.assertAlmostEqual(c.value, 120 / (800 * 0.0027), places=9)
-        self.assertEqual((c.unit, c.status), ("mm3/g", "info"))
+        self.assertEqual((c.unit, c.status), ("mm2/g", "info"))
         self.assertIn("50 to 500", c.message)
 
     def test_wall_ratio_warning(self):

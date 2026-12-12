@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Wind check: command and task panel (imported in GUI mode only).
 
 The materials and the terrain categories come from the data files in use
 (preferences, else the files shipped with the extension)."""
 
 import FreeCAD as App
-import FreeCADGui as Gui
 
 from .. import bridge
+from .. import fem_gui as fg
 from .. import gui_common as ui
 from ..core.wind import Limits, Material
 from ..core.wind import peak_velocity_pressure
@@ -16,19 +17,12 @@ from . import ICON_PATH, check, materials, wind_parameters
 QtWidgets = ui.QtWidgets
 TOOL = "Wind check"
 
-_CUSTOM = "Custom material"
+_CUSTOM = fg.CUSTOM
 _GRAVITY = {"-Z": (0, 0, -1), "-Y": (0, -1, 0), "-X": (-1, 0, 0),
             "+Z": (0, 0, 1), "+Y": (0, 1, 0), "+X": (1, 0, 0)}
 
 
-def _spin(value, minimum, maximum, decimals=3, suffix=""):
-    box = QtWidgets.QDoubleSpinBox()
-    box.setDecimals(decimals)
-    box.setRange(minimum, maximum)
-    box.setValue(value)
-    if suffix:
-        box.setSuffix(" " + suffix)
-    return box
+_spin = fg.spin
 
 
 class WindCheckTaskPanel(ui.ResultPanel):
@@ -322,8 +316,8 @@ class WindCheckCommand:
         return App.ActiveDocument is not None
 
     def Activated(self):
-        if Gui.Control.activeDialog():
-            Gui.Control.closeDialog()
+        if ui.busy(TOOL):
+            return
         try:
             panel = WindCheckTaskPanel()
         except ValueError as exc:  # a data file in use is invalid
@@ -337,7 +331,7 @@ class WindCheckCommand:
             panel._show_faces()
         except ValueError:
             pass
-        Gui.Control.showDialog(panel)
+        ui.show_panel(panel, TOOL)
 
 
 COMMANDS = {"DesignChecks_Wind": WindCheckCommand()}

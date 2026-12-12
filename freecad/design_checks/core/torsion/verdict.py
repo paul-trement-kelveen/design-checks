@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Results, verdict and report of the torsion tool: a torque about an axis
 applied to one face (held rigid), the fixed faces fully fixed."""
 

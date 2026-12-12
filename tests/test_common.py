@@ -1,9 +1,17 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Shared pieces: report helpers, release detection of compat.py (with
 stand-in objects, no FreeCAD), preferences outside FreeCAD, and imports
 that must not pull FreeCAD in."""
 
+try:  # package tests (discover -s tests -t .) or top-level modules (-s tests)
+    from . import _repo  # noqa: F401
+except ImportError:
+    import _repo  # noqa: F401
+
+import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -228,14 +236,39 @@ class Preferences(unittest.TestCase):
             preferences.set_path("cost_data", "x.json")
 
     def test_no_freecad_import(self):
-        import freecad.design_checks.cost  # noqa: F401
-        import freecad.design_checks.extrusion  # noqa: F401
-        import freecad.design_checks.thermal  # noqa: F401
-        import freecad.design_checks.torsion  # noqa: F401
-        import freecad.design_checks.wind  # noqa: F401
-        if "FreeCAD" not in sys.modules:
-            self.assertNotIn("FreeCAD", sys.modules)
-            self.assertNotIn("Part", sys.modules)
+        # In a fresh interpreter (this one may already hold FreeCAD): import
+        # the package, its core and the 5 tool modules, then list the
+        # FreeCAD and Qt modules loaded.
+        # FreeCAD's own Python ships a "freecad" package whose __init__
+        # imports FreeCAD: what it loads is the baseline, and the repository
+        # copy of the extension is put first in the namespace.
+        code = (
+            "import json, os, sys\n"
+            "import freecad\n"
+            "before = set(sys.modules)\n"
+            "ns = os.path.join(%r, 'freecad')\n"
+            "freecad.__path__[:] = [ns] + [p for p in freecad.__path__ if p != ns]\n"
+            "import freecad.design_checks, freecad.design_checks.core\n"
+            "assert os.path.normcase(freecad.design_checks.__file__).startswith("
+            "os.path.normcase(ns)), freecad.design_checks.__file__\n"
+            "import freecad.design_checks.cost, freecad.design_checks.extrusion\n"
+            "import freecad.design_checks.thermal, freecad.design_checks.torsion\n"
+            "import freecad.design_checks.wind\n"
+            "bad = ('FreeCAD', 'FreeCADGui', 'Part', 'Fem', 'PySide', 'PySide2', 'PySide6')\n"
+            "import json, sys  # again: FreeCAD 26.3's start-up may clear __main__ names\n"
+            "new = set(sys.modules) - before\n"
+            "print(json.dumps(sorted(m for m in new if m.split('.')[0] in bad)))\n")
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        code = code % root
+        exe = sys.executable
+        if not exe or "python" not in os.path.basename(exe).lower():
+            self.skipTest("no plain Python interpreter to start (%r)" % exe)
+        env = dict(os.environ, PYTHONPATH=root)
+        out = subprocess.run([exe, "-I", "-c", "import sys; sys.path.insert(0, %r)\n%s"
+                              % (root, code)], cwd=root, env=env, capture_output=True,
+                             text=True, timeout=120)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(json.loads(out.stdout.strip().splitlines()[-1]), [])
 
     def test_tool_api_uses_data_files(self):
         from freecad.design_checks import wind
@@ -245,6 +278,22 @@ class Preferences(unittest.TestCase):
         from freecad.design_checks import thermal, torsion
         self.assertEqual(thermal.get_material("S235").thermal_expansion_per_k, 12e-6)
         self.assertEqual(torsion.get_material("304").youngs_modulus_mpa, 200000.0)
+
+
+
+class PanelNumbers(unittest.TestCase):
+
+    def test_small_values_not_shown_as_zero(self):
+        from freecad.design_checks.core.report import fmt
+        self.assertEqual(fmt(0.0004), "0.0004")
+        self.assertEqual(fmt(1.23456), "1.235")
+        # the panels (gui_common needs Qt: read its source) use this fmt
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "freecad", "design_checks", "gui_common.py")
+        with open(path, encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("from .core.report import fmt as report_fmt", src)
+        self.assertNotIn("def fmt(", src)
 
 
 if __name__ == "__main__":

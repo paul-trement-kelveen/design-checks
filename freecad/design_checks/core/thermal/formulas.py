@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Hand formulas of thermal expansion (references of the integration test
 and of the report), and the minimal supports of a free body.
 
@@ -91,8 +92,8 @@ def _rigid_rows(supports, points, origin):
 
 def isostatic_supports(points):
     """Minimal supports ("3-2-1") that block the 6 rigid body motions of a
-    free body and nothing else, chosen among `points` (the vertices of the
-    shape): returns [(index, (fix_x, fix_y, fix_z)), ...] with 6 blocked
+    free body and nothing else, chosen among `points` (the mesh
+    nodes): returns [(index, (fix_x, fix_y, fix_z)), ...] with 6 blocked
     components in all.
 
     A: the first point (smallest x, then y, then z), blocked in x, y, z;
@@ -105,14 +106,14 @@ def isostatic_supports(points):
     the points do not span a plane."""
     pts = [tuple(float(c) for c in p) for p in points]
     if len(pts) < 3:
-        raise ValueError("at least 3 vertices are needed for the minimal supports")
+        raise ValueError("at least 3 points are needed for the minimal supports")
     ia = min(range(len(pts)), key=lambda i: (pts[i][0], pts[i][1], pts[i][2]))
     a = pts[ia]
     ib = max(range(len(pts)), key=lambda i: norm(sub(pts[i], a)))
     d = sub(pts[ib], a)
     size = norm(d)
     if size == 0.0:
-        raise ValueError("all vertices coincide")
+        raise ValueError("all points coincide")
     du = unit(d)
 
     def off_line(i):
@@ -121,7 +122,7 @@ def isostatic_supports(points):
 
     ic = max(range(len(pts)), key=off_line)
     if off_line(ic) <= 1e-9 * size:
-        raise ValueError("the vertices lie on one line: add a fixed face")
+        raise ValueError("the points lie on one line: add a fixed face")
     main = max(range(3), key=lambda k: abs(du[k]))
     fix_b = tuple(k != main for k in range(3))
     speed = cross(du, sub(pts[ic], a))       # velocity of C turning about AB
@@ -129,7 +130,7 @@ def isostatic_supports(points):
     fix_c = tuple(k == k_c for k in range(3))
     supports = [(ia, (True, True, True)), (ib, fix_b), (ic, fix_c)]
     if rank(_rigid_rows(supports, pts, a)) != 6:
-        raise ValueError("could not find 6 independent support components on the vertices")
+        raise ValueError("could not find 6 independent support components on the points")
     return supports
 
 

@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""The one bridge between FreeCAD objects and the tools: reading solids
-and faces, and the current selection.
+# Copyright (C) 2026 Paul Trément
+"""Reading FreeCAD solids and faces, and the current selection, for all
+the tools (each tool's adapter and fem.py also use FreeCAD for their own
+work).
 
 Shape functions import FreeCAD and Part only (console-safe); the
 selection functions import FreeCADGui when called.

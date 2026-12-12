@@ -1,5 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Torsion tool without FreeCAD: hand formulas, verdict and report."""
+
+try:  # package tests (discover -s tests -t .) or top-level modules (-s tests)
+    from . import _repo  # noqa: F401
+except ImportError:
+    import _repo  # noqa: F401
 
 import json
 import math
@@ -22,6 +28,10 @@ class Formulas(unittest.TestCase):
         G = shear_modulus(210000.0, 0.3)
         self.assertAlmostEqual(G, 210000.0 / 2.6)
         self.assertAlmostEqual(twist(1e5, 100.0, G, J), 1e7 / (G * J))
+        for nu in (-1.0, 0.5, 0.7, float("nan"), "0.3", True):
+            with self.assertRaises(ValueError):
+                shear_modulus(210000.0, nu)
+        self.assertAlmostEqual(shear_modulus(1.0, -0.5), 1.0)
 
     def test_bredt(self):
         J, am = bredt_rectangular(40.0, 30.0, 2.0)

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Wind tool engine: wind pressure after EN 1991-1-4, materials, limits,
 verdict and report. Standard library only: no FreeCAD.
 """

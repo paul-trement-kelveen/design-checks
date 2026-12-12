@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Linear elastic materials with a yield (0.2 % proof) strength.
 
 The predefined materials are read from a materials data file (by default
@@ -113,6 +114,7 @@ def parse_materials(raw, source=""):
     if not datafiles.header(raw, FORMAT, errors, required=["materials"]):
         raise MaterialsFileError(errors, source)
     materials, aliases, value_sources = {}, {}, {}
+    taken = {}  # lower-case name or alias -> what it already is
     for i, entry in enumerate(datafiles.entries(raw, "materials", errors)):
         path = "materials[%d]" % i
         if not datafiles.keys(entry, path, ["name", "source"] + list(_PROPERTIES),
@@ -138,11 +140,22 @@ def parse_materials(raw, source=""):
             errors.append("%s.aliases: expected a list of non-empty strings, got %s"
                           % (path, datafiles.show(names)))
             names = []
-        if name is not None and name in materials:
-            errors.append("%s.name: duplicate '%s'" % (path, name))
+        # Names and aliases are matched without case: each must name one
+        # material only.
+        if name is not None:
+            other = taken.get(name.strip().lower())
+            if other is not None:
+                errors.append("%s.name: duplicate '%s' (already the %s)" % (path, name, other))
+        seen = set()
         for a in names:
-            if a in aliases:
+            key = a.strip().lower()
+            other = taken.get(key)
+            if key in seen:
                 errors.append("%s.aliases: duplicate alias '%s'" % (path, a))
+            elif other is not None:
+                errors.append("%s.aliases: duplicate alias '%s' (already the %s)"
+                              % (path, a, other))
+            seen.add(key)
         if len(errors) > n:
             continue
         materials[name] = Material(name, values["youngs_modulus_mpa"], values["poisson_ratio"],
@@ -150,8 +163,10 @@ def parse_materials(raw, source=""):
                                    summary, values["thermal_expansion_per_k"],
                                    values["thermal_conductivity_w_mk"])
         value_sources[name] = sources
+        taken[name.strip().lower()] = "name of %s" % name
         for a in names:
             aliases[a] = name
+            taken.setdefault(a.strip().lower(), "alias of %s" % name)
     if errors:
         raise MaterialsFileError(errors, source)
     return MaterialSet(materials, aliases, value_sources, source)

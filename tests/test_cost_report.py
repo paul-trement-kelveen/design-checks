@@ -1,5 +1,13 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Text, CSV and dict output. Prices are arbitrary test values."""
+
+try:  # package tests (discover -s tests -t .) or top-level modules (-s tests)
+    from . import _repo  # noqa: F401
+    from .test_cost_costing import DATA, block
+except ImportError:
+    import _repo  # noqa: F401
+    from test_cost_costing import DATA, block
 
 import csv
 import io
@@ -7,8 +15,6 @@ import json
 import unittest
 
 from freecad.design_checks.core.cost import DISCLAIMER, PartInput, compute
-
-from .test_cost_costing import DATA, block
 
 
 def report():
@@ -41,6 +47,16 @@ class Csv(unittest.TestCase):
         self.assertEqual(total["status"], "incomplete")
         self.assertAlmostEqual(float(total["total_cost"]), r.total_cost, places=9)
         self.assertEqual(total["message"], DISCLAIMER)
+
+
+    def test_formula_like_labels(self):
+        # A label read as a formula by a spreadsheet gets a leading apostrophe.
+        r = compute([PartInput(key="d#A", label="=HYPERLINK(1)", volume_mm3=1.0),
+                     PartInput(key="d#B", label="-Bracket", volume_mm3=1.0),
+                     PartInput(key="d#C", label="Plate", volume_mm3=1.0)], DATA, 50)
+        rows = list(csv.DictReader(io.StringIO(r.to_csv())))
+        self.assertEqual([rows[i]["part"] for i in range(3)],
+                         ["'=HYPERLINK(1)", "'-Bracket", "Plate"])
 
 
 class Dict(unittest.TestCase):

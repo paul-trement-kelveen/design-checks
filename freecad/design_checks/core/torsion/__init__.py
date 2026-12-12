@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Torsion tool engine: hand formulas, verdict and report. Standard
 library only: no FreeCAD. The materials come from the materials data file
 (core/wind)."""

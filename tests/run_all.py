@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Run the unit tests and the integration test on every FreeCAD found, one
 after the other, and print a summary table.
 

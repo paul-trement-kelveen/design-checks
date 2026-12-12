@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Torsion check: command and task panel (imported in GUI mode only).
 
 The materials come from the materials data file in use (preferences, else
 the file shipped with the extension)."""
 
 import FreeCAD as App
-import FreeCADGui as Gui
 
 from .. import bridge
 from .. import fem_gui as fg
@@ -145,8 +145,8 @@ class TorsionCheckCommand:
         return App.ActiveDocument is not None
 
     def Activated(self):
-        if Gui.Control.activeDialog():
-            Gui.Control.closeDialog()
+        if ui.busy(TOOL):
+            return
         try:
             panel = TorsionCheckTaskPanel()
         except ValueError as exc:  # a data file in use is invalid
@@ -160,7 +160,7 @@ class TorsionCheckCommand:
             panel._show_faces()
         except ValueError:
             pass
-        Gui.Control.showDialog(panel)
+        ui.show_panel(panel, TOOL)
 
 
 COMMANDS = {"DesignChecks_Torsion": TorsionCheckCommand()}

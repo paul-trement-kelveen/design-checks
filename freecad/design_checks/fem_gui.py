@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Interface bricks of the thermal and torsion panels (imported in GUI mode
 only): number boxes, the material group (materials data file or custom
 values) and the limits and mesh group."""

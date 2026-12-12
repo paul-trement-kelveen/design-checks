@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """FreeCAD side of the wind tool: builds the FEM analysis (pressure, self
 weight) with the shared runner of fem.py (Gmsh mesh, CalculiX solver, in a
 temporary document), runs it and returns plain results.

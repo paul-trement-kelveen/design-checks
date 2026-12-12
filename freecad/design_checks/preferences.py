@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Which data file each tool reads.
 
 The path chosen by the user is kept in the FreeCAD user parameters, one
@@ -7,12 +8,12 @@ group per tool, under BaseApp/Preferences/Mod/DesignChecks:
 | key               | group     | parameter     | shipped default        |
 |-------------------|-----------|---------------|------------------------|
 | extrusion_limits  | Extrusion | LimitsFile    | extrusion_limits.json  |
-| materials         | Wind      | MaterialsFile | materials.json         |
+| materials         | Materials | MaterialsFile | materials.json         |
 | wind_terrain      | Wind      | TerrainFile   | wind_terrain.json      |
 | cost_data         | Cost      | DataFile      | cost.example.json      |
 
-The materials file (group "Wind" for compatibility) is read by the wind,
-thermal and torsion checks. An empty parameter means the file shipped with the extension. Outside a
+The materials file is read by the wind, thermal and torsion checks. An
+empty parameter means the file shipped with the extension. Outside a
 running FreeCAD (plain Python) the shipped files are always used.
 """
 
@@ -27,7 +28,7 @@ BASE = "User parameter:BaseApp/Preferences/Mod/DesignChecks"
 FILES = {
     "extrusion_limits": ("Extrusion", "LimitsFile", "extrusion_limits.json",
                          "Extrusion limits"),
-    "materials": ("Wind", "MaterialsFile", "materials.json", "Materials"),
+    "materials": ("Materials", "MaterialsFile", "materials.json", "Materials"),
     "wind_terrain": ("Wind", "TerrainFile", "wind_terrain.json", "Wind terrain"),
     "cost_data": ("Cost", "DataFile", "cost.example.json", "Cost data"),
 }

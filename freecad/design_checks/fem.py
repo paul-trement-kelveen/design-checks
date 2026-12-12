@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """FreeCAD side shared by the finite element tools (wind, thermal,
 torsion): a FEM analysis (Gmsh mesh, CalculiX solver) built in a temporary
 hidden document, run, and read back as plain nodal values.
@@ -16,6 +17,7 @@ import tempfile
 import FreeCAD as App
 
 from . import compat
+from .core import fem as alg
 
 KELVIN = 273.15  # 0 degC in K
 # CalculiX wants a specific heat in a thermomechanical analysis; a steady
@@ -64,8 +66,10 @@ def mesh(mesh_obj, work_dir):
     return fem_mesh
 
 
-def solve(analysis, solver, work_dir):
-    """Write the CalculiX input, run ccx and load the result object."""
+def solve(analysis, solver, work_dir, boundary=None):
+    """Write the CalculiX input, run ccx and load the result object.
+    boundary: extra *BOUNDARY lines (nodes held), inserted in the model
+    definition of the input."""
     from femtools import ccxtools
     fea = ccxtools.FemToolsCcx(analysis, solver)
     fea.update_objects()
@@ -76,6 +80,11 @@ def solve(analysis, solver, work_dir):
     fea.write_inp_file()
     if not fea.inp_file_name:
         raise RuntimeError("could not write the CalculiX input file")
+    if boundary:
+        with open(fea.inp_file_name, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        with open(fea.inp_file_name, "w", encoding="utf-8") as f:
+            f.write(alg.insert_before_step(text, boundary))
     fea.setup_ccx()
     if not fea.ccx_binary_present:
         raise RuntimeError("CalculiX binary (ccx) not found: set its path in the FEM "
@@ -190,7 +199,11 @@ class FemRun:
             os.makedirs(work_dir, exist_ok=True)
         self.work_dir = work_dir
         self.previous = App.ActiveDocument
-        self.doc = compat.new_document("DesignChecksFEA")
+        try:
+            self.doc = compat.new_document("DesignChecksFEA")
+        except Exception:
+            self._remove_dir()
+            raise
         self.closed = False
         try:
             self.part = self.doc.addObject("Part::Feature", "Part")
@@ -239,7 +252,10 @@ class FemRun:
         obj.References = [(self.part, tuple(names))]
         return self.add(obj)
 
-    def run(self, mesh_size_mm):
+    def run(self, mesh_size_mm, node_supports=None):
+        """Mesh, solve, return (fem_mesh, result). node_supports: a function
+        of the mesh returning [(node id, (fix_x, fix_y, fix_z)), ...], nodes
+        held in the given directions (written as *BOUNDARY in the input)."""
         mesh_obj = self.objects_fem.makeMeshGmsh(self.doc, "Mesh")
         mesh_obj.Shape = self.part
         mesh_obj.ElementOrder = "2nd"
@@ -247,7 +263,8 @@ class FemRun:
         self.mesh_obj = self.add(mesh_obj)
         self.doc.recompute()
         fem_mesh = mesh(mesh_obj, self.work_dir)
-        result = solve(self.analysis, self.solver, self.work_dir)
+        boundary = alg.boundary_block(node_supports(fem_mesh)) if node_supports else None
+        result = solve(self.analysis, self.solver, self.work_dir, boundary)
         return fem_mesh, result
 
     def _remove_dir(self):

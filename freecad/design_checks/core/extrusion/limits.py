@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Manufacturing limits used to grade the measurements.
 
 `Limits()` is empty: every check then reports the measured value with the
@@ -96,6 +97,21 @@ class Limits:
         return table[key]
 
 
+    def alloys(self):
+        """Alloys of the factor table, in the file's order ([] without a
+        table)."""
+        return list(self.alloy_factors or [])
+
+    def default_alloy(self):
+        """6060 when the table has it (or when there is no table), else the
+        first alloy of the table."""
+        names = self.alloys()
+        for n in names:
+            if normalise_alloy(n) == "6060":
+                return n
+        return names[0] if names else "6060"
+
+
 def normalise_alloy(alloy):
     return str(alloy).strip().upper()
 
@@ -144,6 +160,14 @@ def _optional_number(value):
 def _curves(value):
     if not isinstance(value, dict) or not value:
         return "expected a non-empty object: curve name -> [[CCD mm, thickness mm], ...]"
+    known = (CURVE_HOLLOW, CURVE_DEEP, CURVE_MEDIUM)
+    unknown = sorted(n for n in value if n not in known)
+    if unknown:
+        return "unknown curve %r: the curves are %s" % (unknown[0], ", ".join(known))
+    missing = [n for n in known if n not in value]
+    if missing:
+        # the check of the minimum wall uses the 3 curves
+        return "missing curve %r: the 3 curves %s are needed" % (missing[0], ", ".join(known))
     for name, pts in value.items():
         if not isinstance(pts, list) or not pts or not all(
                 isinstance(p, list) and len(p) == 2 and all(is_number(v) and v > 0 for v in p)

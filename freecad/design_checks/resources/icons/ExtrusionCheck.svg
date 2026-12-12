@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<!-- Copyright (C) 2026 Paul Trément -->
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
   <!-- extruded U profile: side face -->
   <path d="M 8 50 L 22 38 L 22 14 L 8 26 Z" fill="#8a96a3" stroke="#2e3436" stroke-width="1.5" stroke-linejoin="round"/>

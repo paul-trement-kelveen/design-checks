@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """FreeCAD side of the torsion tool: a static analysis where the loaded
 face is a rigid body loaded by a moment (rigid body constraint of the FEM
 workbench, see compat.make_rigid_body_moment), the fixed faces fully

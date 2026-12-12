@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Torsion check: twist and stress of a solid part held by fixed faces and
 loaded by a torque on one face, linear elastic FEM with Gmsh and CalculiX.
 

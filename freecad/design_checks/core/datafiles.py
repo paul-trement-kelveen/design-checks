@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Reading the data files (JSON) of the tools.
 
 The files shipped with the extension are in the `data` folder of the

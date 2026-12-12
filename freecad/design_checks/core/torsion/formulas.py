@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Hand formulas of torsion (references of the integration test).
 
 Units: mm, N.mm, MPa (N/mm2), rad. A torque in N.m is 1000 N.mm.
@@ -17,8 +18,12 @@ def _positive(name, value):
 
 
 def shear_modulus(youngs_modulus, poisson_ratio):
-    """G = E / (2 (1 + nu)), isotropic material."""
-    return _positive("E", youngs_modulus) / (2.0 * (1.0 + float(poisson_ratio)))
+    """G = E / (2 (1 + nu)), isotropic material, -1 < nu < 0.5 (the bounds
+    of a stable isotropic solid)."""
+    nu = poisson_ratio
+    if isinstance(nu, bool) or not isinstance(nu, (int, float)) or not -1.0 < nu < 0.5:
+        raise ValueError("poisson_ratio must be a number in (-1, 0.5), got %r" % (nu,))
+    return _positive("E", youngs_modulus) / (2.0 * (1.0 + float(nu)))
 
 
 def circular_polar_moment(diameter):

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Interface bricks shared by the tools (imported in GUI mode only): task
 panel, result table, detail zone, 3D marker, data file row."""
 
@@ -6,6 +7,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from .compat import qt
+from .core.report import fmt as report_fmt
 
 QtCore, QtGui, QtWidgets = qt()
 
@@ -24,13 +26,9 @@ LINE_COLORS = {
 }
 
 
-def fmt(value):
-    """Number for a table cell: 3 decimals without trailing zeros."""
-    if value is None:
-        return "-"
-    if isinstance(value, float):
-        return ("%.3f" % value).rstrip("0").rstrip(".")
-    return str(value)
+# fmt: numbers as in the text reports (4 significant digits below 1e-3, so
+# that 0.0004 mm does not show as 0)
+fmt = report_fmt
 
 
 def warn(title, message, parent=None):
@@ -52,11 +50,52 @@ def print_to_report_view(text):
     App.Console.PrintMessage(text + "\n")
 
 
-def show_panel(panel):
-    """Close the active task dialog, if any, and show panel."""
+# The task panels of this extension that were shown (to tell them from the
+# task dialog of another tool: a sketch, a Pad in progress...).
+_SHOWN = []
+
+
+def _is_open(panel):
+    """True while the form of panel is in the task view (its widget is
+    deleted or unparented when the dialog closes)."""
+    try:
+        return panel.form.parentWidget() is not None
+    except RuntimeError:  # C++ object already deleted
+        return False
+
+
+def show_panel(panel, title="Design Checks"):
+    """Show panel and return True. A panel of this extension that is open is
+    replaced (its 3D marker removed first); the task dialog of another tool
+    is never closed: the user is told to finish it and nothing opens
+    (returns False)."""
+    if busy(title):
+        return False
     if Gui.Control.activeDialog():
+        ours = [p for p in _SHOWN if _is_open(p)]
+        for p in ours:
+            if getattr(p, "marker", None) is not None:
+                p.marker.remove()
         Gui.Control.closeDialog()
+    del _SHOWN[:]
+    _SHOWN.append(panel)
     Gui.Control.showDialog(panel)
+    return True
+
+
+def foreign_dialog_open():
+    """True when a task dialog that is not one of this extension is open."""
+    return bool(Gui.Control.activeDialog()) and not any(_is_open(p) for p in _SHOWN)
+
+
+def busy(title="Design Checks"):
+    """When the task dialog of another tool is open, tell the user and
+    return True (the command then opens nothing)."""
+    if not foreign_dialog_open():
+        return False
+    warn(title, "Another task is in progress in the Tasks panel (a sketch, a feature being "
+                "edited...). Finish it with OK or Cancel, then run the command again.")
+    return True
 
 
 # ---------------------------------------------------------------------------

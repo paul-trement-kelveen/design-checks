@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """Every difference between the FreeCAD releases the extension was tried
 with (1.0, 1.1 and 26.3), in one place.
 

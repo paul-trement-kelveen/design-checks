@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """What the reports of the tools have in common: statuses, the Check
 record, number formatting and the text table of checks.
 

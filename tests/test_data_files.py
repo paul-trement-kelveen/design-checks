@@ -1,7 +1,13 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2026 Paul Trément
 """The data files shipped with the extension: same values as the constants
 they replace (written out again below), a source for every value, and the
 errors reported for a faulty file."""
+
+try:  # package tests (discover -s tests -t .) or top-level modules (-s tests)
+    from . import _repo  # noqa: F401
+except ImportError:
+    import _repo  # noqa: F401
 
 import copy
 import json
@@ -282,6 +288,45 @@ class FaultyFiles(unittest.TestCase):
         self.assertError(errs, "limits.hollow_aspect_ratio.value")
         self.assertError(errs, "unknown key 'max_ccd_wrong'")
         self.assertError(errs, "rule_sources", "unknown key 'ccdd'")
+
+    def test_zmin_above_z0(self):
+        # zmin <= z0 gives ln(z / z0) <= 0 at zmin: negative qp or a division by zero.
+        for zmin in (0.5, 1.0):
+            raw = shipped("wind_terrain.json")
+            cat = [c for c in raw["terrain_categories"] if c["name"] == "IV"][0]
+            i = raw["terrain_categories"].index(cat)
+            cat["zmin_m"]["value"] = zmin       # z0 = 1 m
+            errs = self.errors(parse_wind_parameters, raw, WindFileError)
+            self.assertError(errs, "terrain_categories[%d].zmin_m" % i, "greater than z0_m")
+
+    def test_wall_curve_names(self):
+        raw = shipped("extrusion_limits.json")
+        curves = raw["limits"]["min_wall_curves"]["value"]
+        curves["hollow"] = curves.pop("hollows_and_semi_hollows")
+        errs = self.errors(parse_limits, raw, LimitsFileError)
+        self.assertError(errs, "limits.min_wall_curves", "unknown curve 'hollow'")
+        raw = shipped("extrusion_limits.json")
+        del raw["limits"]["min_wall_curves"]["value"]["deep_channels"]
+        errs = self.errors(parse_limits, raw, LimitsFileError)
+        self.assertError(errs, "limits.min_wall_curves", "missing curve 'deep_channels'")
+
+    def test_names_and_aliases_without_case(self):
+        raw = shipped("materials.json")
+        raw["materials"][4]["aliases"] = ["s235"]                 # alias of S235, other case
+        errs = self.errors(parse_materials, raw, MaterialsFileError)
+        self.assertError(errs, "materials[4].aliases", "duplicate alias 's235'")
+        raw = shipped("materials.json")
+        raw["materials"][4]["aliases"] = [raw["materials"][3]["name"].upper()]
+        errs = self.errors(parse_materials, raw, MaterialsFileError)
+        self.assertError(errs, "materials[4].aliases", "already the name of")
+        raw = shipped("materials.json")
+        raw["materials"][4]["aliases"] = ["x", "X"]
+        errs = self.errors(parse_materials, raw, MaterialsFileError)
+        self.assertError(errs, "materials[4].aliases", "duplicate alias 'X'")
+        raw = shipped("materials.json")
+        raw["materials"][4]["name"] = "6063"                      # an alias of another
+        errs = self.errors(parse_materials, raw, MaterialsFileError)
+        self.assertError(errs, "materials[4].name", "duplicate '6063'")
 
     def test_json_problems(self):
         path = write_temp('{"format": "design-checks/materials",\n "format": 1}')
