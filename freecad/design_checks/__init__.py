@@ -6,6 +6,11 @@ workbench.
   of an extruded aluminium profile (check);
 - freecad.design_checks.wind: a solid part under a uniform wind pressure,
   linear elastic FEM with Gmsh and CalculiX (check, peak_velocity_pressure);
+- freecad.design_checks.thermal: deformation and stress under a uniform
+  temperature change or temperatures imposed on faces, one or several
+  bonded materials (check); solar radiation is not computed;
+- freecad.design_checks.torsion: twist angle, stress and torsional
+  stiffness of a solid under a torque on one face (check);
 - freecad.design_checks.cost: mass and estimated cost price of a part or
   an assembly from a cost data file (assign, estimate).
 
@@ -13,7 +18,7 @@ The reference values (extrusion limits, materials, wind terrain, example
 cost data) are JSON files in the `data` folder of this package, each value
 with its source; preferences let the user choose files of their own.
 
-Importing this package, its `core` and the three tool modules does not
+Importing this package, its `core` and the five tool modules does not
 import FreeCAD: the engines can be used and tested without it.
 """
 

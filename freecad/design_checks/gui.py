@@ -9,6 +9,8 @@ from . import gui_common as ui
 from . import preferences
 from .cost import gui as cost_gui
 from .extrusion import gui as extrusion_gui
+from .thermal import gui as thermal_gui
+from .torsion import gui as torsion_gui
 from .wind import gui as wind_gui
 
 QtWidgets = ui.QtWidgets
@@ -75,6 +77,8 @@ class DataFilesCommand:
 COMMANDS = {}
 COMMANDS.update(extrusion_gui.COMMANDS)
 COMMANDS.update(wind_gui.COMMANDS)
+COMMANDS.update(thermal_gui.COMMANDS)
+COMMANDS.update(torsion_gui.COMMANDS)
 COMMANDS.update(cost_gui.COMMANDS)
 COMMANDS["DesignChecks_DataFiles"] = DataFilesCommand()
 
@@ -85,5 +89,7 @@ for _name, _command in COMMANDS.items():
 TOOLBARS = (
     ("Extrusion", list(extrusion_gui.COMMANDS)),
     ("Wind", list(wind_gui.COMMANDS)),
+    ("Thermal", list(thermal_gui.COMMANDS)),
+    ("Torsion", list(torsion_gui.COMMANDS)),
     ("Cost", list(cost_gui.COMMANDS)),
 )

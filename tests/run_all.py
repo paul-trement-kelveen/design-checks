@@ -87,6 +87,27 @@ def _unit(python, log, timeout):
     return ok, detail, secs
 
 
+def _gap_tables(text):
+    """{(section, name): value text} of the "Gaps to ..." blocks of the
+    integration output, in their order."""
+    out = {}
+    section = None
+    for line in text.splitlines():
+        if line.startswith("Gaps to"):
+            # "Gaps to theory (thermal):" -> "thermal"; "Gaps to beam theory:" -> "beam theory"
+            m = re.search(r"\((\w+)\)", line)
+            section = m.group(1) if m else line.rstrip(":").replace("Gaps to ", "")
+            continue
+        if section is None:
+            continue
+        m = re.match(r"^  (\S.*?)\s{2,}([+-]?[\d.]+ (?:%|\(ratio\)))\s*$", line)
+        if m:
+            out[(section, m.group(1))] = m.group(2).replace(" (ratio)", "")
+        else:
+            section = None
+    return out
+
+
 def _integration(freecadcmd, log, timeout):
     code, text, secs = _run([freecadcmd, os.path.join("tests", "freecad_integration.py")],
                             log, timeout)
@@ -96,7 +117,16 @@ def _integration(freecadcmd, log, timeout):
     detail = ", ".join(g[1] for g in gaps) if gaps else ""
     if not ok:
         detail = ("exit %s; " % code) + detail
-    return ok, detail, secs
+    tables = {k: v for k, v in _gap_tables(text).items() if k[0] != "beam theory"}
+    return ok, detail, secs, tables
+
+
+def _print_table(head, rows):
+    widths = [max(len(str(r[i])) for r in rows + [head]) for i in range(len(head))]
+    for k, r in enumerate([head] + rows):
+        print("  ".join(str(r[i]).ljust(widths[i]) for i in range(len(head))).rstrip())
+        if k == 0:
+            print("  ".join("-" * w for w in widths))
 
 
 def main(argv):
@@ -115,6 +145,7 @@ def main(argv):
             dirs.append(os.path.normpath(a))
     dirs = dirs or _candidates()
     rows = []
+    gap_columns = []        # (FreeCAD name, {(section, name): value})
     logs = logs or tempfile.mkdtemp(prefix="design_checks_tests_")
     for d in dirs:
         python = _tool(d, ["python", "python3", "FreeCADPython"])
@@ -127,22 +158,29 @@ def main(argv):
         print("%s: unit tests..." % name, flush=True)
         u_ok, u_detail, u_s = _unit(python, os.path.join(logs, tag + "_unit.log"), timeout)
         print("%s: integration..." % name, flush=True)
-        i_ok, i_detail, i_s = _integration(freecadcmd,
-                                           os.path.join(logs, tag + "_integration.log"),
-                                           timeout)
+        i_ok, i_detail, i_s, tables = _integration(
+            freecadcmd, os.path.join(logs, tag + "_integration.log"), timeout)
         rows.append((name, "PASS" if u_ok else "FAIL", "%s (%.0f s)" % (u_detail, u_s),
                      "PASS" if i_ok else "FAIL", "%s (%.0f s)" % (i_detail, i_s)))
+        gap_columns.append((name, tables))
     if not rows:
         print("No FreeCAD found: give the path of a FreeCAD bin folder.")
         return 2
-    head = ("FreeCAD", "Unit", "Unit detail", "Integration",
-            "Integration detail (gaps: deflection, stress, peak, self weight)")
-    widths = [max(len(str(r[i])) for r in rows + [head]) for i in range(5)]
     print("")
-    for k, r in enumerate([head] + rows):
-        print("  ".join(str(r[i]).ljust(widths[i]) for i in range(5)).rstrip())
-        if k == 0:
-            print("  ".join("-" * w for w in widths))
+    _print_table(("FreeCAD", "Unit", "Unit detail", "Integration",
+                  "Integration detail (wind gaps: deflection, stress, peak, self weight)"),
+                 rows)
+    keys = []
+    for _name, tables in gap_columns:
+        for k in tables:
+            if k not in keys:
+                keys.append(k)
+    if keys:
+        print("")
+        print("Gaps to theory of the thermal and torsion checks (ratio: no theory, see README):")
+        _print_table(("Check", "Quantity") + tuple(n for n, _t in gap_columns),
+                     [(k[0], k[1]) + tuple(t.get(k, "-") for _n, t in gap_columns)
+                      for k in keys])
     print("")
     print("Logs: %s" % logs)
     ok = all(r[1] == "PASS" and r[3] == "PASS" for r in rows)

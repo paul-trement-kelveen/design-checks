@@ -134,6 +134,76 @@ class Compat(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             compat.gmsh_input_file(t)
 
+    def test_initial_temperature(self):
+        class Init11:
+            PropertiesList = ["References", "initialTemperature"]
+
+        class Init263:
+            PropertiesList = ["References", "InitialTemperature"]
+
+        a, b = Init11(), Init263()
+        compat.set_initial_temperature(a, 293.15)
+        compat.set_initial_temperature(b, 293.15)
+        self.assertEqual(a.initialTemperature, "293.15 K")
+        self.assertEqual(b.InitialTemperature, "293.15 K")
+        with self.assertRaises(RuntimeError):
+            compat.set_initial_temperature(type("X", (), {"PropertiesList": []})(), 1.0)
+
+    def test_thermomech(self):
+        class Solver10:
+            pass
+
+        class Solver11(Solver10):
+            ThermoMechType = "uncoupled"
+
+        s = Solver10()
+        compat.set_thermomech(s)
+        self.assertEqual((s.AnalysisType, s.ThermoMechSteadyState), ("thermomech", True))
+        self.assertFalse(hasattr(s, "ThermoMechType"))
+        s = Solver11()
+        compat.set_thermomech(s)
+        self.assertEqual(s.ThermoMechType, "coupled")
+
+    def test_rigid_body_detection(self):
+        class NoRigidBody:
+            pass
+
+        class RigidBody:
+            def __init__(self, enums):
+                self.PropertiesList = ["MomentX", "MomentY", "MomentZ", "RotationalModeX",
+                                       "ReferenceNode", "References"]
+                self.enums, self.Name = enums, "RigidBodyProbe"
+
+            def getEnumerationsOfProperty(self, _name):
+                return self.enums
+
+        class Fem:
+            def __init__(self, enums):
+                self.enums = enums
+
+            def makeConstraintRigidBody(self, _doc, _name):
+                return RigidBody(self.enums)
+
+        class Doc:
+            removed = []
+
+            def removeObject(self, name):
+                self.removed.append(name)
+
+        self.assertFalse(compat.has_rigid_body_moment(NoRigidBody(), None))
+        self.assertTrue(compat.has_rigid_body_moment(Fem(["Free"]), None))
+        doc = Doc()
+        self.assertTrue(compat.has_rigid_body_moment(Fem(["Free", "Constraint", "Load"]), doc))
+        self.assertFalse(compat.has_rigid_body_moment(Fem(["Free", "Constraint"]), doc))
+        self.assertEqual(doc.removed, ["RigidBodyProbe", "RigidBodyProbe"])
+        with self.assertRaises(RuntimeError):
+            compat.make_rigid_body_moment(doc, [], (0, 0, 0), (0, 0, 1), NoRigidBody())
+
+    def test_result_temperatures(self):
+        self.assertEqual(compat.result_temperatures(type("R", (), {"Temperature": [1.0]})()),
+                         [1.0])
+        self.assertEqual(compat.result_temperatures(object()), [])
+
     def test_new_document(self):
         self.assertEqual(compat.new_document("D", _App({"hidden", "temp"})),
                          ("D", {"hidden": True, "temp": True}))
@@ -160,6 +230,8 @@ class Preferences(unittest.TestCase):
     def test_no_freecad_import(self):
         import freecad.design_checks.cost  # noqa: F401
         import freecad.design_checks.extrusion  # noqa: F401
+        import freecad.design_checks.thermal  # noqa: F401
+        import freecad.design_checks.torsion  # noqa: F401
         import freecad.design_checks.wind  # noqa: F401
         if "FreeCAD" not in sys.modules:
             self.assertNotIn("FreeCAD", sys.modules)
@@ -170,6 +242,9 @@ class Preferences(unittest.TestCase):
         self.assertEqual(wind.get_material("6060").yield_strength_mpa, 150.0)
         r = wind.peak_velocity_pressure(z=10.0, vb0=26.0, terrain="II")
         self.assertAlmostEqual(r.qp, 993.84, delta=0.01)
+        from freecad.design_checks import thermal, torsion
+        self.assertEqual(thermal.get_material("S235").thermal_expansion_per_k, 12e-6)
+        self.assertEqual(torsion.get_material("304").youngs_modulus_mpa, 200000.0)
 
 
 if __name__ == "__main__":

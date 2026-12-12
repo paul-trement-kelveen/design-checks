@@ -11,7 +11,8 @@ group per tool, under BaseApp/Preferences/Mod/DesignChecks:
 | wind_terrain      | Wind      | TerrainFile   | wind_terrain.json      |
 | cost_data         | Cost      | DataFile      | cost.example.json      |
 
-An empty parameter means the file shipped with the extension. Outside a
+The materials file (group "Wind" for compatibility) is read by the wind,
+thermal and torsion checks. An empty parameter means the file shipped with the extension. Outside a
 running FreeCAD (plain Python) the shipped files are always used.
 """
 

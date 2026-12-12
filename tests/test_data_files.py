@@ -151,11 +151,31 @@ class EveryValueHasASource(unittest.TestCase):
                 self.fail("number without a source at %s" % path)
 
     def test_reference_files(self):
-        for name, count in (("extrusion_limits.json", 14), ("materials.json", 20),
+        for name, count in (("extrusion_limits.json", 14), ("materials.json", 30),
                             ("wind_terrain.json", 17)):
             found = []
             self._all_sourced(shipped(name), name, found)
             self.assertEqual(len(found), count, name)
+
+    def test_thermal_values_sourced(self):
+        # Every shipped thermal value names the standard it comes from.
+        m = load_materials()
+        for name in MATERIALS:
+            for prop in ("thermal_expansion_per_k", "thermal_conductivity_w_mk"):
+                self.assertIn("EN ", m.value_sources[name][prop], (name, prop))
+
+    def test_thermal_values_optional(self):
+        raw = shipped("materials.json")
+        del raw["materials"][0]["thermal_expansion_per_k"]
+        raw["materials"][1]["thermal_conductivity_w_mk"]["value"] = 0.0
+        errs = FaultyFiles.errors(self, parse_materials, raw, MaterialsFileError)
+        self.assertEqual(len(errs), 1)
+        self.assertIn("materials[1].thermal_conductivity_w_mk.value", errs[0])
+        raw["materials"][1]["thermal_conductivity_w_mk"]["value"] = 15.0
+        ms = parse_materials(raw)
+        first = ms.materials["EN AW-6060 T66 (extruded, t <= 3 mm)"]
+        self.assertIsNone(first.thermal_expansion_per_k)
+        self.assertFalse(first.has_thermal())
 
     def test_value_sources_kept(self):
         m = load_materials()

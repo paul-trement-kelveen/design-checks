@@ -138,6 +138,85 @@ def face_by_name(shape, name):
 
 
 # ---------------------------------------------------------------------------
+# Assemblies of solids (one material per solid)
+# ---------------------------------------------------------------------------
+
+def assembly(parts):
+    """Fuse several one-solid parts into one compound whose solids share
+    their contact faces (general fuse), for a conformal mesh. `parts`:
+    document objects or Part.Shapes, each holding exactly one solid.
+
+    Returns (shape, labels, solids): `shape` a compound whose "SolidN" is
+    the N-th part, `labels` the part labels, `solids` the input solids.
+    Parts that overlap (a common volume) are refused: a volume of two
+    materials has no meaning."""
+    solids, labels = [], []
+    for p in parts:
+        s, label = single_solid(p)
+        solids.append(s)
+        labels.append(label)
+    if len(solids) == 1:
+        return solids[0], labels, solids
+    fused, pieces = solids[0].generalFuse(solids[1:])
+    out = []
+    for i, group in enumerate(pieces):
+        found = [g for g in group if g.ShapeType == "Solid"]
+        if len(found) != 1:
+            raise ValueError("part %d (%s) overlaps another part: the parts must touch "
+                             "without a common volume" % (i + 1, labels[i] or "shape"))
+        out.append(found[0])
+    total = sum(s.Volume for s in solids)
+    if abs(sum(s.Volume for s in out) - total) > 1e-6 * total:
+        raise ValueError("the parts overlap: they must touch without a common volume")
+    return Part.makeCompound(out), labels, solids
+
+
+def _on_face(face, piece, tol):
+    """True when `piece` (a face) lies on `face`: its vertices and its
+    centre of mass are on it."""
+    pts = [v.Point for v in piece.Vertexes] + [piece.CenterOfMass]
+    return all(face.distToShape(Part.Vertex(p))[0] <= tol for p in pts)
+
+
+def matching_faces(shape, face):
+    """"FaceN" names of the faces of `shape` that are `face` or pieces of
+    it (a face of an input part may be cut by the general fuse where
+    another part touches it). Raises ValueError when none is found."""
+    tol = 1e-6 * max(1.0, shape.BoundBox.DiagonalLength)
+    names = []
+    area = 0.0
+    for i, f in enumerate(shape.Faces):
+        if f.isSame(face):
+            return ["Face%d" % (i + 1)]
+        if not f.BoundBox.intersect(face.BoundBox):
+            continue
+        if f.Area <= face.Area * (1 + 1e-9) + tol and _on_face(face, f, tol):
+            names.append("Face%d" % (i + 1))
+            area += f.Area
+    if not names or abs(area - face.Area) > 1e-6 * max(1.0, face.Area):
+        raise ValueError("face not found in the assembly of the parts")
+    return names
+
+
+def assembly_face_names(shape, solids, ref):
+    """Names of the faces of the assembly `shape` for a reference: a
+    (part index from 0, face) pair, the face being a "FaceN" name, a
+    1-based index or a Part.Face of that part; a Part.Face; or a "FaceN"
+    name or a 1-based index of the assembly itself."""
+    if isinstance(ref, tuple) and len(ref) == 2:
+        index, face_ref = ref
+        if isinstance(index, bool) or not isinstance(index, int) or \
+                not 0 <= index < len(solids):
+            raise ValueError("invalid part index %r" % (index,))
+        part = solids[index]
+        face = face_by_name(part, face_name(part, face_ref))
+        return matching_faces(shape, face)
+    if isinstance(ref, Part.Face):
+        return matching_faces(shape, ref)
+    return [face_name(shape, ref)]
+
+
+# ---------------------------------------------------------------------------
 # Selection (GUI)
 # ---------------------------------------------------------------------------
 

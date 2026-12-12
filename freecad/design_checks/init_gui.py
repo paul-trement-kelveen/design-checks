@@ -8,8 +8,8 @@ from . import ICON_PATH
 
 class DesignChecksWorkbench(Gui.Workbench):
     MenuText = "Design Checks"
-    ToolTip = ("First-pass checks of parts: extrusion profile, wind pressure (FEM), "
-               "mass and cost")
+    ToolTip = ("First-pass checks of parts: extrusion profile, wind pressure, temperature "
+               "and torsion (FEM), mass and cost")
     Icon = ICON_PATH
 
     def GetClassName(self):

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Integration test of the three tools in FreeCAD, console only.
+"""Integration test of the five tools in FreeCAD, console only.
 
 Run from the repository root:
 
@@ -11,7 +11,29 @@ Run from the repository root:
 2. Wind: builds rectangular cantilever beams, runs check() (Gmsh +
    CalculiX) and compares the tip deflection and the bending stress with
    Euler-Bernoulli beam theory (tolerance 10 %).
-3. Cost: builds an App::Part holding an extruded bar (rotated), a sheet
+3. Thermal (acceptance 10 %, 0.5 % for the free bar), aluminium E = 70 GPa,
+   nu = 0.3, alpha = 23e-6 /K:
+   - free bar, no fixed face, uniform dT: elongation dL = alpha L dT, and
+     no stress from the minimal supports;
+   - bar held at both ends, uniform dT: sigma = E alpha dT in the middle
+     third. Near the fixed faces the state is not uniaxial: a fixed face
+     also blocks the lateral expansion of the bar (thermal alpha dT and
+     Poisson), so sigma_y and sigma_z appear there and the von Mises peak at
+     the edges of the fixed faces is mesh dependent; it fades within about
+     one section depth (Saint-Venant);
+   - cantilever plate, faces at +dT/2 and -dT/2: linear temperature
+     through the thickness, curvature alpha dT / h, tip deflection
+     kappa L^2 / 2;
+   - bi-metal cantilever (aluminium under steel, bonded): Timoshenko's
+     curvature, tip deflection kappa L^2 / 2.
+4. Torsion: solid circular shaft (theta = T L / (G J), tau = T r / J,
+   acceptance 10 %), thin closed rectangular tube (Bredt: twist, and shear
+   stress in the middle of the long walls; acceptance 5 % on the twist,
+   10 % on the stress, with few elements across the 1.5 mm wall), and a longer,
+   thicker tube slit along its length, which must be at least 5 times more
+   flexible than the same tube closed (Bredt); no theory is asserted for
+   the open tube: both ends are held against warping.
+5. Cost: builds an App::Part holding an extruded bar (rotated), a sheet
    with a hole, 4 screws as App::Link instances (one plain link and one
    link array of 3) and an unassigned spacer; assigns materials, processes
    and the purchased part; estimates; compares masses and costs with
@@ -20,7 +42,9 @@ Run from the repository root:
    prices.
 
 Prints "INTEGRATION OK" or raises; exits with os._exit(code). Never
-imports FreeCADGui or Qt widgets.
+imports FreeCADGui or Qt widgets. The environment variable
+DESIGN_CHECKS_SECTIONS (comma separated: extrusion, wind, thermal, torsion,
+cost) runs some sections only; the last line then names them.
 """
 
 import math
@@ -30,6 +54,9 @@ import sys
 import traceback
 
 TOLERANCE = 0.10  # relative, against beam theory (wind)
+# closed thin-walled tube against Bredt: the formula itself is about 3 % off at
+# t / b = 0.0375 (the gap halves with the wall, see README)
+BREDT_TOLERANCE = 0.05
 
 COST_DATA = {
     "format_version": 1,
@@ -362,6 +389,331 @@ def wind_errors():
 
 
 # ===========================================================================
+# Thermal
+# ===========================================================================
+#
+# Acceptance: 10 % on every gap to theory (TOLERANCE), except the free
+# expansion of a bar, exact up to the solver precision (0.5 %).
+
+def _alu():
+    from freecad.design_checks.thermal import Material
+    return Material("test aluminium", 70000.0, 0.3, 2700.0, 150.0, "test",
+                    thermal_expansion_per_k=23e-6, thermal_conductivity_w_mk=200.0)
+
+
+def _steel():
+    from freecad.design_checks.thermal import Material
+    return Material("test steel", 210000.0, 0.3, 7850.0, 235.0, "test",
+                    thermal_expansion_per_k=12e-6, thermal_conductivity_w_mk=50.0)
+
+
+def face_where(shape, test):
+    """"FaceN" of the single face of shape whose centre of mass passes test."""
+    found = ["Face%d" % (i + 1) for i, f in enumerate(shape.Faces) if test(f.CenterOfMass)]
+    if len(found) != 1:
+        raise AssertionError("expected one face, found %r" % found)
+    return found[0]
+
+
+def _nodal(report):
+    """(points, von Mises, displacement vectors) of a report kept with its
+    FEM document."""
+    from freecad.design_checks.fem import Nodal
+    doc = report.document
+    result = [o for o in doc.Objects if o.isDerivedFrom("Fem::FemResultObject")][0]
+    mesh = [o for o in doc.Objects if o.isDerivedFrom("Fem::FemMeshObject")][0].FemMesh
+    n = Nodal(mesh, result)
+    return n.points, n.von_mises, n.vectors
+
+
+def _close_kept(report):
+    import FreeCAD as App
+    try:
+        App.closeDocument(report.document.Name)
+    except Exception:
+        pass
+
+
+def thermal_free_bar(gaps):
+    from freecad.design_checks.thermal import check, free_elongation
+    L, b, h, dT = 200.0, 20.0, 10.0, 50.0
+    mat = _alu()
+    print("Free bar %g x %g x %g mm, uniform dT = %g K, no fixed face:" % (L, b, h, dT))
+    r = check(beam(L, b, h), [], mat, 20.0, final_temperature_c=20.0 + dT)
+    res = r.results
+    print("  mesh: %d nodes, %d elements, size %g mm"
+          % (res.node_count, res.element_count, res.mesh_size_mm))
+    for line in res.supports:
+        print("  support: " + line)
+    want = free_elongation(23e-6, L, dT)
+    gaps["free bar dL"] = close_rel("elongation along x (mm)",
+                                    r.check_named("Max elongation (x)").value, want, 0.005)
+    # rigid motion removed: dL from the centre, alpha dT times the half diagonal
+    half_diag = math.sqrt((L / 2) ** 2 + (b / 2) ** 2 + (h / 2) ** 2)
+    close_rel("max displacement from the centre (mm)", res.max_displacement_mm,
+              23e-6 * dT * half_diag, 0.02)
+    s_ref = 70000.0 * 23e-6 * dT
+    print("  %-44s %10.4f  (E alpha dT = %.1f MPa: the supports add no stress)"
+          % ("max von Mises (MPa)", res.max_von_mises_mpa, s_ref))
+    if res.max_von_mises_mpa > 0.01 * s_ref:
+        raise AssertionError("minimal supports created stress")
+    equal("overall status", r.status, "ok")
+
+
+def thermal_held_bar(gaps):
+    from freecad.design_checks.thermal import check, restrained_stress
+    L, b, h, dT = 200.0, 20.0, 10.0, 50.0
+    mat = _alu()
+    print("Bar %g x %g x %g mm held at both ends, uniform dT = %g K:" % (L, b, h, dT))
+    shape = beam(L, b, h)
+    ends = [face_where(shape, lambda c: abs(c.x) < 1e-9),
+            face_where(shape, lambda c: abs(c.x - L) < 1e-9)]
+    r = check(shape, ends, mat, 20.0, final_temperature_c=20.0 + dT, keep_document=True)
+    try:
+        res = r.results
+        print("  mesh: %d nodes, %d elements, size %g mm"
+              % (res.node_count, res.element_count, res.mesh_size_mm))
+        points, vm, _vec = _nodal(r)
+        mid = [s for p, s in zip(points, vm) if abs(p[0] - L / 2) <= L / 6]
+        want = abs(restrained_stress(70000.0, 23e-6, dT))
+        gaps["held bar stress"] = close_rel(
+            "mean von Mises, middle third (MPa)", sum(mid) / len(mid), want)
+        print("  %-44s %10.4f  (peak at a fixed face edge: triaxial, mesh dependent)"
+              % ("peak von Mises (MPa)", res.max_von_mises_mpa))
+        print("  %-44s %10.4f  displacement of the middle, theory 0"
+              % ("max displacement (mm)", res.max_displacement_mm))
+        # Fixed faces: the verdict is the stress away from them (91 MPa, ok);
+        # the peak next to the ideal fixed faces alone is a warning.
+        away = r.check_named("Max von Mises away from fixed faces")
+        print("  %-44s %10.4f" % ("von Mises away from the fixed faces (MPa)", away.value))
+        equal("away stress verdict (fy 150 MPa)", away.status,
+              "ok" if away.value <= 150.0 else "fail")
+        equal("peak stress status", r.check_named("Max von Mises stress").status,
+              "warning" if res.max_von_mises_mpa > 150.0 >= away.value else "?")
+        equal("overall status", r.status, "warning")
+    finally:
+        _close_kept(r)
+
+
+def thermal_gradient_plate(gaps):
+    from freecad.design_checks.thermal import Limits, cantilever_deflection, check, \
+        gradient_curvature
+    L, b, h, dT = 200.0, 20.0, 4.0, 20.0
+    mat = _alu()
+    print("Cantilever plate %g x %g x %g mm, top face +%g K, bottom face -%g K:"
+          % (L, b, h, dT / 2, dT / 2))
+    shape = beam(L, b, h)
+    top = face_where(shape, lambda c: abs(c.z - h) < 1e-9)
+    bottom = face_where(shape, lambda c: abs(c.z) < 1e-9)
+    r = check(shape, ["Face1"], mat, 20.0,
+              face_temperatures=[(top, 20.0 + dT / 2), (bottom, 20.0 - dT / 2)],
+              limits=Limits(span_mm=L, deflection_ratio=200.0), mesh_size_mm=5.0)
+    res = r.results
+    print("  mesh: %d nodes, %d elements, size %g mm"
+          % (res.node_count, res.element_count, res.mesh_size_mm))
+    close("lowest node temperature (degC)", res.temperature_min_c, 20.0 - dT / 2, 1e-6)
+    close("highest node temperature (degC)", res.temperature_max_c, 20.0 + dT / 2, 1e-6)
+    kappa = gradient_curvature(23e-6, dT, h)
+    gaps["gradient deflection"] = close_rel(
+        "bending deflection (mm)", r.check_named("Bending deflection").value,
+        cantilever_deflection(kappa, L))
+    if not res.bending_at[0] > 0.9 * L:
+        raise AssertionError("largest deflection not at the tip: %r" % (res.bending_at,))
+    up = res.max_displacement_vector[2]
+    if not up < 0:
+        raise AssertionError("a hotter top face must bend the plate down")
+    print("  tip moves down (uz = %.4f mm), towards the cold face" % up)
+    print("  %-44s %10.4f  (a free plate has none; here the clamp holds the root)"
+          % ("von Mises away from the clamp (MPa)", res.away_von_mises_mpa))
+
+
+def thermal_bimetal(gaps):
+    from freecad.design_checks.thermal import bimetal_curvature, cantilever_deflection, check
+    import FreeCAD as App
+    import Part
+    L, b, t, dT = 200.0, 20.0, 2.0, 50.0
+    print("Bi-metal cantilever %g x %g mm, aluminium %g mm under steel %g mm, dT = %g K:"
+          % (L, b, t, t, dT))
+    alu = Part.makeBox(L, b, t)
+    steel = Part.makeBox(L, b, t, App.Vector(0, 0, t))
+    fixed = [(0, face_where(alu, lambda c: abs(c.x) < 1e-9)),
+             (1, face_where(steel, lambda c: abs(c.x) < 1e-9))]
+    r = check([alu, steel], fixed, [_alu(), _steel()], 20.0, final_temperature_c=20.0 + dT,
+              mesh_size_mm=5.0)
+    res = r.results
+    print("  mesh: %d nodes, %d elements, size %g mm, %d solids"
+          % (res.node_count, res.element_count, res.mesh_size_mm, res.solid_count))
+    # Timoshenko: layer 1 = steel (expands less), layer 2 = aluminium.
+    kappa = bimetal_curvature(12e-6, 23e-6, 210000.0, 70000.0, t, t, dT)
+    uz = res.max_displacement_vector[2]
+    gaps["bimetal deflection"] = close_rel("tip deflection uz (mm)", uz,
+                                           cantilever_deflection(kappa, L))
+    print("  tip moves up, towards the steel (less expansion)")
+    equal("materials in the report", [m.name for m in r.materials],
+          ["test aluminium", "test steel"])
+
+
+def thermal_errors():
+    from freecad.design_checks.thermal import Material, check
+    print("Input errors:")
+    no_alpha = Material("no alpha", 70000.0, 0.3, 2700.0, 150.0)
+    import FreeCAD as App
+    import Part
+    for args, kwargs, what in (
+            ((["Face1"], _alu(), 20.0), {}, "no temperature"),
+            ((["Face1"], _alu(), 20.0), {"final_temperature_c": 50.0,
+                                         "face_temperatures": [("Face6", 30.0)]}, "both cases"),
+            ((["Face1"], no_alpha, 20.0), {"final_temperature_c": 50.0}, "no thermal values"),
+            ((["Face1"], _alu(), 20.0), {"face_temperatures": [("Face6", 30.0),
+                                                                ("Face6", 10.0)]},
+             "two temperatures on a face")):
+        try:
+            check(beam(100, 10, 10), *args, **kwargs)
+        except ValueError as exc:
+            print("  %-30s rejected: %s" % (what, exc))
+        else:
+            raise AssertionError("%s accepted" % what)
+    try:
+        check([Part.makeBox(10, 10, 10), Part.makeBox(10, 10, 10, App.Vector(5, 0, 0))], [],
+              _alu(), 20.0, final_temperature_c=50.0)
+    except ValueError as exc:
+        print("  %-30s rejected: %s" % ("overlapping parts", exc))
+    else:
+        raise AssertionError("overlapping parts accepted")
+
+
+# ===========================================================================
+# Torsion
+# ===========================================================================
+#
+# Acceptance: 10 % on every gap to theory (TOLERANCE); the open (slit)
+# tube must be at least 5 times more flexible than the closed one.
+
+def torsion_shaft(gaps):
+    import Part
+    from freecad.design_checks.torsion import (Material, check, circular_polar_moment,
+                                               circular_shear_stress, shear_modulus, twist)
+    d, L, T = 20.0, 100.0, 100.0          # mm, mm, N.m
+    mat = Material("test steel", 210000.0, 0.3, 7850.0, 235.0, "test")
+    print("Solid circular shaft d = %g mm, L = %g mm, torque %g N.m:" % (d, L, T))
+    shape = Part.makeCylinder(d / 2, L)
+    bottom = face_where(shape, lambda c: abs(c.z) < 1e-9)
+    top = face_where(shape, lambda c: abs(c.z - L) < 1e-9)
+    r = check(shape, [bottom], top, T, mat, mesh_size_mm=4.0)
+    res = r.results
+    print("  mesh: %d nodes, %d elements, size %g mm"
+          % (res.node_count, res.element_count, res.mesh_size_mm))
+    G = shear_modulus(210000.0, 0.3)
+    J = circular_polar_moment(d)
+    theta = twist(T * 1000.0, L, G, J)
+    gaps["shaft twist"] = close_rel("twist angle (deg)", res.twist_deg, math.degrees(theta))
+    close_rel("twist per metre (deg/m)", res.twist_deg_per_m,
+              math.degrees(theta) / (L / 1000.0))
+    gaps["shaft shear stress"] = close_rel(
+        "shear stress away from the ends (MPa)",
+        r.check_named("Shear stress (von Mises / sqrt 3)").value,
+        circular_shear_stress(T * 1000.0, d / 2, J))
+    close_rel("torsional stiffness (N.m/rad)", res.stiffness_nm_per_rad,
+              G * J / L / 1000.0)
+    if not res.twist_rad > 0:
+        raise AssertionError("a positive torque must turn the face positively")
+    equal("overall status", r.status, "ok")
+    print("")
+    print(r.to_text())
+    print("")
+
+
+def _tube(b, h, t, L, slit=None):
+    import FreeCAD as App
+    import Part
+    shape = Part.makeBox(b, h, L).cut(Part.makeBox(b - 2 * t, h - 2 * t, L,
+                                                   App.Vector(t, t, 0)))
+    if slit:
+        shape = shape.cut(Part.makeBox(slit, 2 * t, L, App.Vector((b - slit) / 2, -t / 2, 0)))
+    solids = shape.Solids
+    assert len(solids) == 1
+    return solids[0]
+
+
+def torsion_tubes(gaps):
+    from freecad.design_checks.torsion import (Material, bredt_rectangular, bredt_shear_stress,
+                                               check, open_thin_walled_constant,
+                                               shear_modulus, twist)
+    # Closed tube: thin wall (t / b = 0.0375), short (no end effect was
+    # found: doubling L does not change the gap), mesh 6 mm (converged to
+    # about 0.4 point). The gap left is the thin-wall formula itself: it
+    # halves with the wall thickness (see README).
+    b, h, t, L, size = 40.0, 30.0, 1.5, 100.0, 6.0
+    mat = Material("test aluminium", 70000.0, 0.3, 2700.0, 150.0, "test")
+    G = shear_modulus(70000.0, 0.3)
+    print("Closed rectangular tube %g x %g x %g mm, L = %g mm, torque 50 N.m:" % (b, h, t, L))
+    tube = _tube(b, h, t, L)
+    ends = (face_where(tube, lambda c: abs(c.z) < 1e-9),
+            face_where(tube, lambda c: abs(c.z - L) < 1e-9))
+    r = check(tube, [ends[0]], ends[1], 50.0, mat, mesh_size_mm=size, keep_document=True)
+    try:
+        res = r.results
+        print("  mesh: %d nodes, %d elements, size %g mm"
+              % (res.node_count, res.element_count, res.mesh_size_mm))
+        J, Am = bredt_rectangular(b, h, t)
+        theta = twist(50e3, L, G, J)
+        gaps["Bredt twist"] = close_rel("twist angle (deg)", res.twist_deg, math.degrees(theta),
+                                        tol=BREDT_TOLERANCE)
+        points, vm, _v = _nodal(r)
+        # middle of the long walls (y = 0 and y = h), middle of the length
+        sample = [s for p, s in zip(points, vm)
+                  if abs(p[2] - L / 2) <= 2 * size and abs(p[0] - b / 2) <= 8.0
+                  and (p[1] <= t + 1e-6 or p[1] >= h - t - 1e-6)]
+        tau = sum(sample) / len(sample) / math.sqrt(3.0)
+        gaps["Bredt shear stress"] = close_rel(
+            "shear stress, middle of the long walls (MPa)", tau,
+            bredt_shear_stress(50e3, Am, t))   # 10 %: few elements across the wall
+    finally:
+        _close_kept(r)
+
+    # Open section: long tube with a 3 mm wall, so that the warping held at
+    # both ends does not hide the loss of the closed cell; compared with the
+    # Bredt stiffness of the same tube closed.
+    t, L, size = 3.0, 300.0, 10.0
+    k_closed = G * bredt_rectangular(b, h, t)[0] / L / 1000.0
+    print("Tube %g x %g x %g mm, L = %g mm, slit along its length (open section, 1 mm slit), "
+          "torque 5 N.m:" % (b, h, t, L))
+    slit = _tube(b, h, t, L, slit=1.0)
+    ends = (face_where(slit, lambda c: abs(c.z) < 1e-9),
+            face_where(slit, lambda c: abs(c.z - L) < 1e-9))
+    r2 = check(slit, [ends[0]], ends[1], 5.0, mat, mesh_size_mm=size)
+    res2 = r2.results
+    print("  mesh: %d nodes, %d elements, size %g mm"
+          % (res2.node_count, res2.element_count, res2.mesh_size_mm))
+    k_open = res2.stiffness_nm_per_rad
+    s = 2.0 * ((b - t) + (h - t)) - 1.0
+    k_sv = G * open_thin_walled_constant(s, t) / L / 1000.0
+    print("  %-44s %10.2f  closed (Bredt) %10.2f  ratio %.1f"
+          % ("torsional stiffness, open (N.m/rad)", k_open, k_closed, k_closed / k_open))
+    print("  %-44s %10.2f  (free warping; both ends here are held against warping)"
+          % ("Saint-Venant open section G.J/L (N.m/rad)", k_sv))
+    gaps["open / closed stiffness"] = k_open / k_closed
+    if not k_closed > 5.0 * k_open:
+        raise AssertionError("the slit tube is not clearly more flexible than the closed one")
+    if not k_open > k_sv:
+        raise AssertionError("restrained warping must stiffen the open tube")
+
+
+def torsion_errors():
+    from freecad.design_checks.torsion import check
+    print("Input errors:")
+    for args, what in ((([], "Face2", 10.0), "no fixed face"),
+                       ((["Face1"], "Face1", 10.0), "loaded face also fixed"),
+                       ((["Face1"], "Face2", 0.0), "zero torque")):
+        try:
+            check(beam(100, 10, 10), *args, "S235")
+        except ValueError as exc:
+            print("  %-30s rejected: %s" % (what, exc))
+        else:
+            raise AssertionError("%s accepted" % what)
+
+
+# ===========================================================================
 # Cost
 # ===========================================================================
 
@@ -526,22 +878,54 @@ def main():
     _setup_path()
     import FreeCAD as App
     print("FreeCAD %s" % ".".join(App.Version()[:3]))
-    print("== Extrusion")
-    extrusion_rounded_tube()
-    extrusion_u_channel()
-    extrusion_sketch()
-    print("== Wind")
-    gaps = {}
-    wind_errors()
-    wind_pressure_cantilever(gaps)
-    wind_self_weight(gaps)
-    print("Gaps to beam theory:")
-    for k, v in gaps.items():
-        print("  %-28s %+6.2f %%" % (k, 100 * v))
-    print("== Cost")
-    cost_assembly()
-    cost_consumed_and_expressions()
-    print("INTEGRATION OK")
+    only = [s.strip() for s in os.environ.get("DESIGN_CHECKS_SECTIONS", "").split(",")
+            if s.strip()]
+
+    def wanted(section):
+        return not only or section in only
+
+    if wanted("extrusion"):
+        print("== Extrusion")
+        extrusion_rounded_tube()
+        extrusion_u_channel()
+        extrusion_sketch()
+    if wanted("wind"):
+        print("== Wind")
+        gaps = {}
+        wind_errors()
+        wind_pressure_cantilever(gaps)
+        wind_self_weight(gaps)
+        print("Gaps to beam theory:")
+        for k, v in gaps.items():
+            print("  %-28s %+6.2f %%" % (k, 100 * v))
+    if wanted("thermal"):
+        print("== Thermal")
+        gaps = {}
+        thermal_errors()
+        thermal_free_bar(gaps)
+        thermal_held_bar(gaps)
+        thermal_gradient_plate(gaps)
+        thermal_bimetal(gaps)
+        print("Gaps to theory (thermal):")
+        for k, v in gaps.items():
+            print("  %-28s %+6.2f %%" % (k, 100 * v))
+    if wanted("torsion"):
+        print("== Torsion")
+        gaps = {}
+        torsion_errors()
+        torsion_shaft(gaps)
+        torsion_tubes(gaps)
+        print("Gaps to theory (torsion):")
+        for k, v in gaps.items():
+            if k == "open / closed stiffness":
+                print("  %-28s %6.4f (ratio)" % (k, v))
+            else:
+                print("  %-28s %+6.2f %%" % (k, 100 * v))
+    if wanted("cost"):
+        print("== Cost")
+        cost_assembly()
+        cost_consumed_and_expressions()
+    print("INTEGRATION OK" + (" (sections: %s)" % ", ".join(only) if only else ""))
 
 
 # freecadcmd does not always run scripts as "__main__": run unconditionally

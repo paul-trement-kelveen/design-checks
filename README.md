@@ -1,11 +1,13 @@
 # Design Checks
 
-A FreeCAD workbench with three first-pass engineering checks of a part:
+A FreeCAD workbench with five first-pass engineering checks of a part:
 
 | Tool | What it does |
 |---|---|
 | **Extrusion check** | Measures the cross-section of an extruded aluminium profile (area, mass, circumscribing circle, walls, open pockets, corner radii) and grades it against published design guides or your own limits. |
 | **Wind check** | Checks that a solid part withstands a uniform wind pressure on one face: pressure from EN 1991-1-4 or given directly, linear elastic FEM (Gmsh + CalculiX), verdict on von Mises stress against `fy / gamma_M` and on deflection against `L / n`. |
+| **Thermal check** | Deformation and stress of a part, or of bonded parts of different materials, under a uniform temperature change or temperatures imposed on 2 faces (steady conduction then deformation, CalculiX). Solar radiation is not computed. |
+| **Torsion check** | Twist angle (deg and deg/m), stress and torsional stiffness (N.m/rad) of a solid under a torque on one face (Gmsh + CalculiX). |
 | **Cost check** | Mass and estimated cost price of a part or an assembly from a cost data file of your own: materials with scrap rate, processes with simple explicit cost models, purchased parts with price breaks. |
 
 Every result says where its limit or its value comes from. The reference
@@ -25,8 +27,8 @@ user data directory, so that `package.xml` ends up at
 shows the user data path). Restart FreeCAD: the "Design Checks" workbench
 appears in the workbench list.
 
-Requirements: FreeCAD 1.1 or later with the FEM workbench. The wind check
-needs the Gmsh and CalculiX (`ccx`) binaries shipped with FreeCAD (on
+Requirements: FreeCAD 1.1 or later with the FEM workbench. The wind,
+thermal and torsion checks need the Gmsh and CalculiX (`ccx`) binaries shipped with FreeCAD (on
 Windows they are in FreeCAD's `bin` folder; elsewhere set their paths in
 the FEM preferences if FreeCAD does not find them). No extra Python
 package.
@@ -44,6 +46,8 @@ Menu `Design Checks` and one toolbar per tool:
 |---|---|
 | Check extrusion profile | Extrusion |
 | Wind check | Wind |
+| Thermal check | Thermal |
+| Torsion check | Torsion |
 | Choose cost data file... / Assign cost data / Estimate cost | Cost |
 | Data files... | all: the data file each tool reads |
 
@@ -156,6 +160,173 @@ deflection -0.85 %, bending stress 20 mm from the fixed end -0.83 %, peak
 von Mises at the fixed end -4.44 % (mesh dependent); 1000 x 50 x 20 mm
 under self weight: deflection -0.61 %, stress -0.64 %.
 
+## Thermal check
+
+Deformation and stress of a part, or of several bonded parts of different
+materials, under a temperature change. Two cases:
+
+- **Uniform temperature change**: the whole part goes from the reference
+  temperature (stress free, as assembled) to the final temperature.
+- **Temperatures on two faces**: each of 2 faces is held at its
+  temperature, every other face is adiabatic; CalculiX solves the steady
+  conduction, then the deformation (coupled thermo-mechanical analysis).
+
+**Solar radiation, convection and radiation exchanges are NOT computed**:
+the temperatures are yours (measured, or from a separate thermal study).
+
+1. Select the part(s) or the fixed face(s) and run `Thermal check`. Each
+   part has its own material (materials data file, or the custom values).
+2. Fixed faces: fully fixed. **No fixed face** means free expansion: the
+   tool holds the part on 3 vertices (A: the lowest vertex, held along x, y
+   and z; B: the farthest vertex from A, held along the 2 axes other than
+   the main direction of AB; C: the farthest vertex from the line AB, held
+   along 1 axis). These 6 blocked components only stop the rigid body
+   motions (statically determinate: a free expansion needs no reaction, so
+   they add no stress), and the displacements are reported after removing
+   the best-fit rigid motion about the centre of the nodes.
+3. Temperatures, `gamma_M`, span `L` and `n` (0: no limit), mesh size;
+   "Run check".
+
+```python
+from freecad.design_checks.thermal import check, Limits
+
+report = check(obj, ["Face1", "Face2"], "6060", reference_temperature_c=20.0,
+               final_temperature_c=70.0)                       # uniform change
+report = check(obj, ["Face1"], "6060", 20.0,
+               face_temperatures=[("Face6", 60.0), ("Face5", 20.0)],
+               limits=Limits(span_mm=500.0, deflection_ratio=200.0))
+report = check([alu, steel], [(0, "Face1")], ["6060", "S235"], 20.0,
+               final_temperature_c=70.0)                       # bonded parts
+print(report.to_text(), report.status)
+```
+
+With several parts, a face is `(part index, face)` or a `Part.Face`; the
+parts must touch without a common volume, they are fused into one
+conforming mesh and perfectly bonded (no slip, no adhesive layer).
+
+Results: max von Mises and max von Mises away from the fixed faces,
+against `fy / gamma_M` (the lowest `fy` governing with several materials);
+max displacement (verdict `L / n` in the uniform case); bending
+deflection (largest displacement along the normal of face 1, which must be
+planar; verdict `L / n` in the face case); largest change of the bounding
+box along x, y or z (with `alpha L dT` for comparison, one material,
+uniform case); lowest and highest node temperatures (face case).
+
+Stress verdict with fixed faces. A fully fixed face also blocks the
+lateral thermal expansion of the part, which no real fixing does
+completely: the stress next to it is an artefact of the ideal support
+(248 MPa next to the fixed faces of the held bar of the integration test,
+against 80.5 MPa in theory and 91 MPa away from them). So, in the thermal
+check only, when there are fixed faces:
+
+| Stress away from the fixed faces | Peak | "Away" row | "Max von Mises stress" row |
+|---|---|---|---|
+| within the limit | within the limit | ok | ok |
+| within the limit | above the limit | ok | **warning**: "peak next to an ideal fixed face: lateral expansion is fully blocked there, check the real fixing" |
+| above the limit | above the limit | fail | fail |
+
+The overall status follows (warning, not fail, in the second line). The
+peak is always shown. Without fixed face (free expansion on minimal
+supports) the peak keeps the verdict, as in the wind and torsion checks.
+
+What it does not do: linear elastic, small displacement, steady state,
+properties constant with the temperature (room temperature values); no
+buckling check (a part held at both ends and heated is compressed), no
+creep, no fatigue. The peak stress at the edges of fixed faces and at the
+free edge of a bonded interface is singular and depends on the mesh; a
+singular stress at an interface edge far from the fixed faces is in the
+"away" value and keeps the verdict.
+
+## Torsion check
+
+Twist angle, stress and torsional stiffness of a solid under a torque.
+
+1. Select the fixed face(s) and run `Torsion check`; select the loaded face
+   and "Set selected as loaded".
+2. Torque in N.m (positive by the right-hand rule) and its axis: by default
+   the normal of the loaded face, through its centre of mass.
+3. Material, `gamma_M`, `L` and `n`, mesh size; "Run check".
+
+```python
+from freecad.design_checks.torsion import check
+report = check(obj, ["Face1"], "Face2", torque_nm=100.0, material="S235")
+r = report.results
+print(r.twist_deg, r.twist_deg_per_m, r.stiffness_nm_per_rad, report.status)
+```
+
+The loaded face is a rigid body (CalculiX rigid body constraint) carrying
+the moment. The twist angle is the least-squares rotation of the loaded
+face's nodes about the axis direction; the length for degrees per metre is
+the distance along the axis between the loaded face and the area-weighted
+centre of the fixed faces; stiffness = torque / angle (and its `G.J`
+equivalent). Max von Mises (verdict `fy / gamma_M`), max von Mises away
+from the fixed and loaded faces, and the shear stress `sigma_vM / sqrt 3`
+(exact in pure shear, as in a shaft away from its ends); max displacement,
+with `L / n` if `L` is given.
+
+What it does not do: linear elastic, small displacement, static. Both ends
+are restrained against warping (fixed faces, rigid loaded face): an open
+section (channel, angle, slit tube) comes out stiffer than its free warping
+(Saint-Venant) value, much more so for a short part; this is the right
+answer for a part welded or clamped at both ends, not for free ends. No
+buckling (lateral-torsional, local), fatigue or dynamic check.
+
+## Accuracy of the finite element checks
+
+Integration test (`tests/freecad_integration.py`), same values on FreeCAD
+1.0.1, 1.1.0 and 26.3.0 except where noted. Aluminium: E = 70 GPa, nu = 0.3,
+alpha = 23e-6 /K; steel: E = 210 GPa, alpha = 12e-6 /K.
+
+| Case | Theory | Gap | Threshold |
+|---|---|---|---|
+| Wind: cantilever 500 x 50 x 20 mm, 10 kPa | Euler-Bernoulli deflection, stress, peak | -0.85 %, -0.83 %, -4.44 % | 10 % |
+| Wind: cantilever 1000 x 50 x 20 mm, self weight | deflection, stress | -0.61 %, -0.64 % | 10 % |
+| Free bar 200 x 20 x 10 mm, dT = 50 K, no fixed face | `dL = alpha L dT` | +0.00 % (von Mises 0) | 0.5 % |
+| Same bar held at both ends | `sigma = E alpha dT` (mean, middle third) | +2.19 % | 10 % |
+| Cantilever plate 200 x 20 x 4 mm, faces +10 K / -10 K | `kappa = alpha dT / h`, tip `kappa L^2 / 2` | +2.46 % | 10 % |
+| Bi-metal cantilever, aluminium 2 mm under steel 2 mm, 200 mm, dT = 50 K | Timoshenko (1925), tip `kappa L^2 / 2` | +2.41 % (+2.42 % on 1.0) | 10 % |
+| Steel shaft d = 20 mm, L = 100 mm, 100 N.m | `theta = T L / (G J)`, `tau = T r / J` | +0.00 %, +1.74 % (+1.76 % on 26.3) | 10 % |
+| Aluminium tube 40 x 30 x 1.5 mm, L = 100 mm, 50 N.m, mesh 6 mm | Bredt: twist, shear stress mid long wall | -3.78 %, -4.71 % | 5 %, 10 % |
+| Tube 40 x 30 x 3 mm, L = 300 mm, slit along its length | stiffness against Bredt closed | 0.1723 (5.8 times more flexible) | below 0.2 |
+
+Notes. Held bar: in the middle the state is uniaxial; near each fixed face
+the face also blocks the lateral expansion of the bar (its own `alpha dT`
+plus the Poisson effect of the axial compression), so transverse stresses
+appear, and the von Mises peak at the edges of the fixed faces (248 MPa
+against 80.5 MPa) is a mesh-dependent singularity that fades within about
+one section depth (Saint-Venant's principle). Bi-metal and gradient plate:
+the formulas are beam formulas (no width effect); the solid strip, 20 mm
+wide, curves about 2.5 % more. Shear stress of the thin tube: few
+elements across the 1.5 mm wall, hence the wider threshold.
+
+Closed tube, origin of the twist gap (FreeCAD 1.1; the solid model is
+stiffer than Bredt):
+
+| Tube 40 x 30 mm | Mesh | Nodes | Gap to Bredt |
+|---|---|---|---|
+| t = 3 mm, L = 300 mm (former case) | 10 mm | 5 807 | -6.28 % |
+| wall halved: t = 1.5 mm, L = 300 mm | 10 mm | 6 154 | -4.80 % |
+| length doubled: t = 3 mm, L = 600 mm | 12 mm | 7 921 | -6.59 % (-6.78 % at L = 300 mm, same mesh) |
+| t = 3 mm, L = 100 mm | 10 / 6 / 4 / 3 mm | 2 146 to 24 607 | -7.15 / -6.25 / -6.14 / -6.03 % |
+| t = 1.5 mm, L = 100 mm | 10 / 6 / 4.5 mm | 2 189 to 11 390 | -5.63 / -3.78 / -3.37 % |
+
+Doubling the length does not change the gap: the warping held at the
+ends is not the cause (the twist is proportional to the length). The mesh
+converges at about -6.0 % for t = 3 mm and about -3.2 % for t = 1.5 mm:
+the converged gap halves with the wall, so it is the thin-wall formula
+itself. Bredt's shear flow follows the mid line; in the solid, the flow
+cuts the corners along the inner sharp corners, a shorter path (the gap
+matches a shortening of about 0.6 t per corner), and the walls are not thin (t / b = 0.075 and 0.0375).
+The twist reading, the mid line (`Am = (b - t)(h - t)`, `s = 2 (b - t + h -
+t)`) and G were checked and are not in cause. The integration keeps the
+thin, short tube at mesh 6 mm with a 5 % threshold on the twist.
+
+Slit tube: no theory is
+asserted, the ends being held against warping; its free warping
+Saint-Venant stiffness `G s t^3 / (3 L)` would be about 102 N.m/rad, against
+about 1 450 N.m/rad computed with warping held. Meshes of the
+integration test stay below 6 500 nodes.
+
 ## Cost check
 
 1. `Choose cost data file...` (or `Data files...`): pick your JSON file;
@@ -204,7 +375,7 @@ Shipped in `freecad/design_checks/data/`:
 | File | Content | Used by |
 |---|---|---|
 | `extrusion_limits.json` | limits of the extrusion check: Australian Aluminium Council *Aluminium Extrusion Manual* (2023) and Aluminum Extruders Council *Extrusion Design Tips* | extrusion |
-| `materials.json` | E, nu, density, yield strength of EN AW-6060 T66, EN AW-6063 T6, S235, 1.4301 (EN 1999-1-1, EN 1993-1-1, EN 1993-1-4, EN 1991-1-1, EN 10088-1) | wind |
+| `materials.json` | E, nu, density, yield strength, thermal expansion coefficient and thermal conductivity of EN AW-6060 T66, EN AW-6063 T6, S235, 1.4301 (EN 1999-1-1, EN 1999-1-2, EN 1993-1-1, EN 1993-1-2, EN 1993-1-4, EN 1991-1-1, EN 10088-1) | wind, thermal, torsion |
 | `wind_terrain.json` | terrain categories (Table 4.1) and recommended values of EN 1991-1-4:2005 | wind |
 | `cost.example.json` | example cost data, **placeholder prices, not real prices** | cost |
 
@@ -236,11 +407,19 @@ shipped file.
     "youngs_modulus_mpa": {"value": 70000.0, "source": "..."},
     "poisson_ratio": {"value": 0.3, "source": "..."},
     "density_kg_m3": {"value": 2700.0, "source": "..."},
-    "yield_strength_mpa": {"value": 140.0, "source": "..."}}]}
+    "yield_strength_mpa": {"value": 140.0, "source": "..."},
+    "thermal_expansion_per_k": {"value": 2.3e-05, "source": "..."},
+    "thermal_conductivity_w_mk": {"value": 200.0, "source": "..."}}]}
 ```
 
 E, density and yield strength > 0, Poisson ratio in [0, 0.5); names and
-aliases unique (aliases are matched without case).
+aliases unique (aliases are matched without case). The 2 thermal values
+are optional (> 0 when given); the thermal check refuses a material
+without them. Shipped thermal values: alpha 23e-6 /K (aluminium), 12e-6 /K
+(S235), 16e-6 /K (1.4301); lambda 191.4, 53.3 and 15 W/(m K), each with
+its clause in the file (EN 1999-1-1 3.2.5, EN 1999-1-2 3.3.1.3, EN 1993-1-1
+3.2.6, EN 1993-1-2 3.4.1.3; for 1.4301 a producer's data sheet quoting EN
+10088-1, as the file says); the other values are unchanged.
 
 `design-checks/wind-terrain`: `terrain_categories`, a list of `{"name",
 "description" (optional), "z0_m", "zmin_m"}` (order = order in the panel),
@@ -308,18 +487,28 @@ freecad/design_checks/
   core/                pure Python, standard library only
     report.py          statuses, Check, text table (shared)
     datafiles.py       JSON reading and checking (shared)
-    extrusion/  wind/  cost/   the engine of each tool
-  extrusion/  wind/  cost/     FreeCAD side of each tool: API, adapter, panel
+    fem.py             limits, stress and deflection verdicts, nodal algebra (FEM tools)
+    extrusion/  wind/  thermal/  torsion/  cost/   the engine of each tool
+  fem.py, fem_gui.py   analysis document, meshing, solving, nodal results; panel bricks
+  extrusion/  wind/  thermal/  torsion/  cost/     FreeCAD side of each tool: API, adapter, panel
   data/                the JSON data files
   resources/icons/
 tests/                 unit tests, freecad_integration.py, run_all.py
 ```
 
-`compat.py` holds the differences found between FreeCAD 1.1 and 26.3: the
-CalculiX solver's `GeometricalNonlinearity` (enumeration or boolean), the
-Gmsh tool's working folder (`WorkingDirectory` property) and preparation
-(`get_tmp_file_paths` signature), the name of the Gmsh input file
-attribute, hidden temporary documents, and the location of `QtWidgets`.
+`compat.py` holds the differences found between FreeCAD 1.0, 1.1 and 26.3:
+the CalculiX solver's `GeometricalNonlinearity` (enumeration or boolean),
+the Gmsh tool's working folder (`WorkingDirectory` property) and
+preparation (`get_tmp_file_paths` signature), the name of the Gmsh input
+file attribute, hidden temporary documents, the location of `QtWidgets`,
+the initial temperature property (`initialTemperature` in 1.0 and 1.1,
+`InitialTemperature` in 26.3), the thermo-mechanical solver settings
+(`ThermoMechType` absent in 1.0) and the rigid body constraint used by the
+torsion check. All of them write the reference node of a rigid body with
+the full float repr, which CalculiX (20 characters per field) cannot read
+for a value such as 1.7763568394002505e-15: the coordinates are rounded to
+1e-6 mm before. FreeCAD 1.0 writes `*EXPANSION` without `ZERO`: with a
+constant alpha the thermal strain is the same.
 
 ## Tests
 
@@ -329,22 +518,28 @@ Unit tests (pure Python, no FreeCAD needed; FreeCAD's Python works):
 "C:/Program Files/FreeCAD 1.1/bin/python.exe" -m unittest discover -s tests -t .
 ```
 
-Integration test of the three tools (FreeCAD console, no GUI), from the
-repository root; it prints the gaps to beam theory and `INTEGRATION OK`:
+Integration test of the five tools (FreeCAD console, no GUI), from the
+repository root; it prints the gaps to theory (see "Accuracy of the finite
+element checks") and `INTEGRATION OK`:
 
 ```
 "C:/Program Files/FreeCAD 1.1/bin/freecadcmd.exe" tests/freecad_integration.py
 ```
 
-Both on every FreeCAD found (one at a time), with a summary table:
+Both on every FreeCAD found (one at a time), with a summary table and a
+table of the thermal and torsion gaps per version:
 
 ```
 python tests/run_all.py [--timeout 400] [--logs FOLDER] [FREECAD_BIN_DIR ...]
 ```
 
 Versions tried, on Windows: FreeCAD 1.0.x, 1.1.0 and 26.3.0 (unit tests
-and integration test pass on all three, with the same gaps to theory), and
-the workbench interface with 1.1.0. With the 26.3.0 Windows build tested,
+and integration test pass on all three, with the same gaps to theory
+within 0.02 point), and the workbench interface with 1.1.0 and 26.3.0: the thermal and
+torsion panels were driven by a script, including 2 bonded parts
+(aluminium and steel) with the material of each chosen in the thermal
+panel; their values are those of the integration test (bi-metal tip
+deflection 3.8995 mm on both). With the 26.3.0 Windows build tested,
 the bundled `gmsh.exe` did not start (a DLL was missing); the wind check
 ran with the FEM preference pointing to another Gmsh binary. The package
 metadata asks for FreeCAD 1.1 or later, the oldest release whose interface

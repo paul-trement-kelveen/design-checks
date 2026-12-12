@@ -1,7 +1,7 @@
 {
   "format": "design-checks/materials",
   "format_version": 1,
-  "note": "Characteristic values of the design standards cited. The strength is a minimum for the product form and thickness range in the name: check that your part is in that range. 'source' of a material is the short reference shown in the reports; each value also carries its own source.",
+  "note": "Characteristic values of the design standards cited. The strength is a minimum for the product form and thickness range in the name: check that your part is in that range. 'source' of a material is the short reference shown in the reports; each value also carries its own source. The thermal values (expansion coefficient, conductivity) are optional and are those of the clauses cited; for 1.4301 they were read on a steel producer's data sheet that cites EN 10088-1, not in the standard itself. Editions read: EN 1999-1-1:2007+A1:2009, EN 1999-1-2:2007, EN 1993-1-1:2005, EN 1993-1-2:2005, EN 1993-1-4:2006, EN 1991-1-1:2002; later editions exist and were not read.",
   "materials": [
     {
       "name": "EN AW-6060 T66 (extruded, t <= 3 mm)",
@@ -9,7 +9,9 @@
       "youngs_modulus_mpa": {"value": 70000.0, "source": "EN 1999-1-1 3.2.5"},
       "poisson_ratio": {"value": 0.3, "source": "EN 1999-1-1 3.2.5"},
       "density_kg_m3": {"value": 2700.0, "source": "EN 1999-1-1 3.2.5"},
-      "yield_strength_mpa": {"value": 160.0, "source": "EN 1999-1-1 Table 3.2b, f0 of EN AW-6060 T66, extruded profile, t <= 3 mm"}
+      "yield_strength_mpa": {"value": 160.0, "source": "EN 1999-1-1 Table 3.2b, f0 of EN AW-6060 T66, extruded profile, t <= 3 mm"},
+      "thermal_expansion_per_k": {"value": 2.3e-05, "source": "EN 1999-1-1:2007+A1:2009 3.2.5, alpha = 23e-6 per degC"},
+      "thermal_conductivity_w_mk": {"value": 191.4, "source": "EN 1999-1-2:2007 3.3.1.3, 3xxx and 6xxx series: 0.07 theta + 190 W/(m degC), at theta = 20 degC"}
     },
     {
       "name": "EN AW-6060 T66 (extruded, 3 < t <= 25 mm)",
@@ -18,7 +20,9 @@
       "youngs_modulus_mpa": {"value": 70000.0, "source": "EN 1999-1-1 3.2.5"},
       "poisson_ratio": {"value": 0.3, "source": "EN 1999-1-1 3.2.5"},
       "density_kg_m3": {"value": 2700.0, "source": "EN 1999-1-1 3.2.5"},
-      "yield_strength_mpa": {"value": 150.0, "source": "EN 1999-1-1 Table 3.2b, f0 of EN AW-6060 T66, extruded profile, 3 < t <= 25 mm"}
+      "yield_strength_mpa": {"value": 150.0, "source": "EN 1999-1-1 Table 3.2b, f0 of EN AW-6060 T66, extruded profile, 3 < t <= 25 mm"},
+      "thermal_expansion_per_k": {"value": 2.3e-05, "source": "EN 1999-1-1:2007+A1:2009 3.2.5, alpha = 23e-6 per degC"},
+      "thermal_conductivity_w_mk": {"value": 191.4, "source": "EN 1999-1-2:2007 3.3.1.3, 3xxx and 6xxx series: 0.07 theta + 190 W/(m degC), at theta = 20 degC"}
     },
     {
       "name": "EN AW-6063 T6 (extruded, t <= 25 mm)",
@@ -27,7 +31,9 @@
       "youngs_modulus_mpa": {"value": 70000.0, "source": "EN 1999-1-1 3.2.5"},
       "poisson_ratio": {"value": 0.3, "source": "EN 1999-1-1 3.2.5"},
       "density_kg_m3": {"value": 2700.0, "source": "EN 1999-1-1 3.2.5"},
-      "yield_strength_mpa": {"value": 160.0, "source": "EN 1999-1-1 Table 3.2b, f0 of EN AW-6063 T6, extruded profile, t <= 25 mm"}
+      "yield_strength_mpa": {"value": 160.0, "source": "EN 1999-1-1 Table 3.2b, f0 of EN AW-6063 T6, extruded profile, t <= 25 mm"},
+      "thermal_expansion_per_k": {"value": 2.3e-05, "source": "EN 1999-1-1:2007+A1:2009 3.2.5, alpha = 23e-6 per degC"},
+      "thermal_conductivity_w_mk": {"value": 191.4, "source": "EN 1999-1-2:2007 3.3.1.3, 3xxx and 6xxx series: 0.07 theta + 190 W/(m degC), at theta = 20 degC"}
     },
     {
       "name": "S235 (t <= 40 mm)",
@@ -36,7 +42,9 @@
       "youngs_modulus_mpa": {"value": 210000.0, "source": "EN 1993-1-1 3.2.6"},
       "poisson_ratio": {"value": 0.3, "source": "EN 1993-1-1 3.2.6"},
       "density_kg_m3": {"value": 7850.0, "source": "EN 1991-1-1 Table A.4"},
-      "yield_strength_mpa": {"value": 235.0, "source": "EN 1993-1-1 Table 3.1, fy of S235, t <= 40 mm"}
+      "yield_strength_mpa": {"value": 235.0, "source": "EN 1993-1-1 Table 3.1, fy of S235, t <= 40 mm"},
+      "thermal_expansion_per_k": {"value": 1.2e-05, "source": "EN 1993-1-1:2005 3.2.6, alpha = 12e-6 per K (for T <= 100 degC)"},
+      "thermal_conductivity_w_mk": {"value": 53.3, "source": "EN 1993-1-2:2005 3.4.1.3, carbon steel: 54 - 0.0333 theta W/(m K), at theta = 20 degC"}
     },
     {
       "name": "1.4301 / 304 (hot rolled plate, t <= 75 mm)",
@@ -45,7 +53,9 @@
       "youngs_modulus_mpa": {"value": 200000.0, "source": "EN 1993-1-4 2.1.3"},
       "poisson_ratio": {"value": 0.3, "source": "EN 1993-1-4 2.1.3"},
       "density_kg_m3": {"value": 7900.0, "source": "EN 10088-1, physical properties of 1.4301"},
-      "yield_strength_mpa": {"value": 210.0, "source": "EN 1993-1-4 Table 2.1, fy of 1.4301, hot rolled plate, t <= 75 mm"}
+      "yield_strength_mpa": {"value": 210.0, "source": "EN 1993-1-4 Table 2.1, fy of 1.4301, hot rolled plate, t <= 75 mm"},
+      "thermal_expansion_per_k": {"value": 1.6e-05, "source": "EN 10088-1, physical properties of 1.4301, mean coefficient between 20 and 100 degC; value read on a steel producer's data sheet, the standard itself was not read"},
+      "thermal_conductivity_w_mk": {"value": 15.0, "source": "EN 10088-1, physical properties of 1.4301, at 20 degC; value read on a steel producer's data sheet, the standard itself was not read (EN 1993-1-2:2005 C.3.3 gives 14.6 + 0.0127 theta, 14.85 at 20 degC)"}
     }
   ]
 }
