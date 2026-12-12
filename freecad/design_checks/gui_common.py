@@ -57,9 +57,13 @@ _SHOWN = []
 
 def _is_open(panel):
     """True while the form of panel is in the task view (its widget is
-    deleted or unparented when the dialog closes)."""
+    deleted or unparented when the dialog closes; FreeCAD 26 also sets the
+    form attribute of a closed panel to None)."""
+    form = getattr(panel, "form", None)
+    if form is None:
+        return False
     try:
-        return panel.form.parentWidget() is not None
+        return form.parentWidget() is not None
     except RuntimeError:  # C++ object already deleted
         return False
 
@@ -79,8 +83,23 @@ def show_panel(panel, title="Design Checks"):
         Gui.Control.closeDialog()
     del _SHOWN[:]
     _SHOWN.append(panel)
+    fit_narrow(panel.form)
     Gui.Control.showDialog(panel)
     return True
+
+
+def fit_narrow(form):
+    """Let a panel shrink to the width of the task view: FreeCAD 26 does not
+    widen the task view to the minimum width of a panel, so the right part
+    of a wide panel was cut off. Combo boxes stop asking for the width of
+    their longest item and form rows put the field under its label when the
+    row is too wide (no fixed width anywhere)."""
+    for combo in form.findChildren(QtWidgets.QComboBox):
+        combo.setSizeAdjustPolicy(
+            QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        combo.setMinimumContentsLength(8)
+    for layout in form.findChildren(QtWidgets.QFormLayout):
+        layout.setRowWrapPolicy(QtWidgets.QFormLayout.WrapLongRows)
 
 
 def foreign_dialog_open():
@@ -280,9 +299,13 @@ class DataFileRow(QtWidgets.QWidget):
         super().__init__()
         self.on_change = on_change
         self.title = title
-        row = QtWidgets.QHBoxLayout(self)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.addWidget(QtWidgets.QLabel(label))
+        # the label above the path and the buttons: the row fits a narrow task view
+        column = QtWidgets.QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(2)
+        column.addWidget(QtWidgets.QLabel(label))
+        row = QtWidgets.QHBoxLayout()
+        column.addLayout(row)
         self.edit = QtWidgets.QLineEdit(path)
         self.edit.setReadOnly(True)
         self.edit.setToolTip(path)

@@ -18,10 +18,37 @@ file of your own.
 These are first passes, not substitutes for the extruder's rules, a
 structural design by a qualified engineer or a supplier's quote.
 
+## Status and known limits
+
+Version 0.1.0, first public release. Tested on FreeCAD 1.1 and 26.3 (the
+automated tests also pass on 1.0), on Windows only; Linux and macOS have
+not been tried.
+
+- **Editions of the standards.** The shipped reference values were read in
+  EN 1991-1-1:2002, EN 1991-1-4:2005+A1:2010, EN 1993-1-1:2005,
+  EN 1993-1-2:2005, EN 1993-1-4:2006, EN 1999-1-1:2007+A1:2009 and
+  EN 1999-1-2:2007. Later editions exist (2023 and 2024 for some parts) and
+  were not read; national annexes are not included. Check the values
+  against the edition and the annex that apply to your project, or point
+  the tools at a file of your own.
+- **Stainless steel 1.4301.** Its density, thermal expansion and thermal
+  conductivity come from a steel producer's data sheet that quotes
+  EN 10088-1, not from the standard itself.
+- **Finite element checks.** Linear elastic, small displacement, one load
+  case at a time, no buckling, no fatigue. See "Accuracy of the finite
+  element checks" for the measured differences against closed-form theory.
+
 ## Installation
 
-With the Addon Manager: add this repository as a custom repository, or
-manually: copy or link this folder into the `Mod` folder of your FreeCAD
+With the Addon Manager: in `Edit > Preferences > Addon Manager`, add
+`https://github.com/paul-trement-kelveen/design-checks` with the branch
+`main` to the custom repositories, install "design-checks" from the Addon
+Manager and restart FreeCAD. (The installation was tested by driving the
+Addon Manager's own installer from a script, on FreeCAD 1.1 and 26.3 with an
+empty user profile; the same path through its window was not clicked. The
+extension is not in the FreeCAD addon catalogue.)
+
+Or manually: copy or link this folder into the `Mod` folder of your FreeCAD
 user data directory, so that `package.xml` ends up at
 `Mod/design-checks/package.xml` (`Help > About FreeCAD > Copy to clipboard`
 shows the user data path). Restart FreeCAD: the "Design Checks" workbench
@@ -51,6 +78,9 @@ a table (status first; hover a row for its note and source), a detail zone
 under the table filled when a row is clicked (and, for rows with a
 location, a red marker in the 3D view, removed when the panel closes), and
 a button that prints the full text report to the Report view.
+
+A command does not open while another tool has a task dialog open (a sketch
+being edited, for instance): it asks you to finish that one first.
 
 ## Extrusion check
 

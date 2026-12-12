@@ -75,8 +75,9 @@ class ReportTaskPanel(ui.ResultPanel):
         self.data_row = ui.DataFileRow("Data file:", preferences.data_file(KEY),
                                        self._data_changed, "Cost data file")
         layout.addWidget(self.data_row)
+        # a form row: the field goes under its label when the task view is narrow
+        batch_form = QtWidgets.QFormLayout()
         row = QtWidgets.QHBoxLayout()
-        row.addWidget(QtWidgets.QLabel("Batch size (assemblies):"))
         self.batch = QtWidgets.QSpinBox()
         self.batch.setRange(1, 10 ** 9)
         self.batch.setValue(data.default_batch_size)
@@ -84,7 +85,8 @@ class ReportTaskPanel(ui.ResultPanel):
         again = QtWidgets.QPushButton("Recalculate")
         again.clicked.connect(self.refresh)
         row.addWidget(again)
-        layout.addLayout(row)
+        batch_form.addRow("Batch size (assemblies):", row)
+        layout.addLayout(batch_form)
         self.table = ui.new_table(self.COLUMNS)
         self.table.cellClicked.connect(self._on_click)
         self.table.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
@@ -412,6 +414,8 @@ class ChooseDataCommand:
         return True
 
     def Activated(self):
+        if ui.busy(TOOL):
+            return
         path = _browse(Gui.getMainWindow(), preferences.data_file(KEY))
         if not path:
             return

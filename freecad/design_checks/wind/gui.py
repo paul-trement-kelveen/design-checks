@@ -64,6 +64,7 @@ class WindCheckTaskPanel(ui.ResultPanel):
         self.fixed_label = QtWidgets.QLabel("Fixed: none")
         self.fixed_label.setWordWrap(True)
         self.loaded_label = QtWidgets.QLabel("Loaded: none")
+        self.loaded_label.setWordWrap(True)
         add_fixed = QtWidgets.QPushButton("Add selected as fixed")
         add_fixed.clicked.connect(self._add_fixed)
         set_loaded = QtWidgets.QPushButton("Set selected as loaded")

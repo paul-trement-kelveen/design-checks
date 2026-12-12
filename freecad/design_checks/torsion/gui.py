@@ -47,6 +47,7 @@ class TorsionCheckTaskPanel(ui.ResultPanel):
         self.fixed_label = QtWidgets.QLabel("Fixed: none")
         self.fixed_label.setWordWrap(True)
         self.loaded_label = QtWidgets.QLabel("Loaded: none")
+        self.loaded_label.setWordWrap(True)
         grid.addWidget(self.fixed_label, 0, 0)
         grid.addWidget(ui.button("Add selected as fixed", self._add_fixed), 0, 1)
         grid.addWidget(self.loaded_label, 1, 0)
