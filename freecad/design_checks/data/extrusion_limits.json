@@ -1,0 +1,48 @@
+{
+  "format": "design-checks/extrusion-limits",
+  "format_version": 1,
+  "note": "Published design guides, not guarantees: the extruder's own rules prevail. Graph 1 of A was digitised by hand (about 0.03 mm). A field left out gives no limit (status info).",
+  "references": {
+    "A": "Australian Aluminium Council, Aluminium Extrusion Manual, correct as at 28 February 2023, https://aluminium.org.au/wp-content/uploads/2023/01/Aluminium-Extrusion-Manual-Feb23.pdf",
+    "B": "Aluminum Extruders Council, Extrusion Design Tips, https://aec.org/extrusion-design-tips"
+  },
+  "limits": {
+    "max_ccd_mm": {"value": 375.0, "source": "A, p. 11 and 22: 'very large' sections up to 375 mm; above: fail"},
+    "very_large_ccd_mm": {"value": 250.0, "source": "A, p. 11 and 22: 'very large' sections from 250 mm; above: warning"},
+    "average_ccd_mm": {"value": 150.0, "source": "A, p. 11 and 22: 'average' sections below 150 mm, 'medium' above (message only)"},
+    "min_economical_ccd_mm": {"value": 20.0, "source": "A, p. 11 and 22: 'most economical' between 20 and 250 mm; below: warning"},
+    "min_wall_curves": {
+      "value": {
+        "hollows_and_semi_hollows": [[33, 1.00], [40, 1.29], [51, 1.55], [62, 1.75], [73, 1.90], [84, 2.05], [100, 2.26], [150, 2.91], [200, 3.56], [250, 4.21], [300, 4.86]],
+        "deep_channels": [[38, 1.00], [40, 1.05], [51, 1.36], [62, 1.57], [73, 1.74], [84, 1.88], [100, 2.06], [150, 2.60], [200, 3.15], [250, 3.70], [300, 4.24]],
+        "medium_deep_channels_angles_flats": [[54, 1.00], [62, 1.29], [73, 1.53], [84, 1.70], [100, 1.90], [150, 2.36], [200, 2.82], [250, 3.27], [300, 3.72]]
+      },
+      "source": "A, p. 12, Graph 1 'A Guide to Minimum Metal Thickness', alloys 6060 and 6063, digitised from the graph (about 0.03 mm); points (CCD mm, minimum thickness mm)"
+    },
+    "alloy_factors": {
+      "value": {"6060": 1.0, "6063": 1.0, "6005A": 1.25, "6061": 1.25, "6351": 1.25, "6082": 1.25},
+      "source": "A, p. 12, notes of Graph 1: 'multiply the minimum metal thickness by 1.25' for 6005A, 6061, 6351, 6082"
+    },
+    "small_press_wall_mm": {"value": 1.20, "source": "A, p. 12, notes of Graph 1: thicknesses below 1.20 mm are 'for small, specialized presses'"},
+    "max_wall_ratio": {"value": 2.0, "source": "A, p. 23: adjacent-wall thickness ratios of less than 2:1 are extruded without difficulty"},
+    "max_slot_aspect_ratio": {"value": 3.0, "source": "A, p. 13: an aspect ratio of 3:1 is often taken as a practical maximum"},
+    "small_gap_mm": {"value": 3.0, "source": "A, p. 13: a lower maximum ratio should be used when the gap is less than 3 mm"},
+    "hollow_aspect_ratio": {
+      "value": [[1.5, 2.0], [3.0, 2.5], [6.0, 3.0], [null, 4.0]],
+      "source": "A, p. 20, Table 3 (p. 62, Table 12): ratio A/G2 above which a semi-hollow area is classified as a hollow; tiers [gap_max_mm or null, ratio]"
+    },
+    "min_inner_radius_mm": {"value": 0.381, "source": "B (and A, p. 13): inside corners a minimum of 0.015 in = 0.381 mm"},
+    "min_outer_radius_mm": {"value": 0.508, "source": "B (and A, p. 13): outside corners a minimum of 0.020 in = 0.508 mm"},
+    "shape_factor_typical": {"value": [50.0, 500.0], "source": "A, p. 10-11, Table 1: typical shape factors, higher is more difficult"}
+  },
+  "rule_sources": {
+    "shape_factor": "AAC manual 2023, p. 10-11, Table 1",
+    "ccd": "AAC manual 2023, p. 11 and 22",
+    "min_wall": "AAC manual 2023, p. 12, Graph 1 (digitized, about 0.03 mm)",
+    "wall_ratio": "AAC manual 2023, p. 23",
+    "slot_aspect_ratio": "AAC manual 2023, p. 13",
+    "hollow_aspect_ratio": "AAC manual 2023, p. 20, Table 3 (p. 62, Table 12)",
+    "inner_radius": "AEC Extrusion Design Tips; AAC manual 2023, p. 13",
+    "outer_radius": "AEC Extrusion Design Tips; AAC manual 2023, p. 13"
+  }
+}

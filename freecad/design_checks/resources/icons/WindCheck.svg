@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- wind lines -->
+  <path d="M 4 14 L 26 14 C 32 14 32 6 27 6 M 4 24 L 34 24 M 4 34 L 22 34 C 28 34 28 42 23 42"
+        fill="none" stroke="#3465a4" stroke-width="3" stroke-linecap="round"/>
+  <!-- plate loaded by the wind, fixed at its foot -->
+  <path d="M 38 8 L 44 8 L 44 52 L 38 52 Z" fill="#c4ccd4" stroke="#2e3436" stroke-width="1.5"
+        stroke-linejoin="round"/>
+  <path d="M 32 52 L 50 52 M 34 52 L 31 57 M 40 52 L 37 57 M 46 52 L 43 57" fill="none"
+        stroke="#2e3436" stroke-width="1.5" stroke-linecap="round"/>
+  <!-- check mark -->
+  <circle cx="48" cy="46" r="12" fill="#4e9a06" stroke="#2e3436" stroke-width="1.5"/>
+  <path d="M 42 46 L 46.5 50.5 L 54.5 41.5" fill="none" stroke="#ffffff" stroke-width="3.5"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

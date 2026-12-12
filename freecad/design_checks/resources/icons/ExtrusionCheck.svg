@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- extruded U profile: side face -->
+  <path d="M 8 50 L 22 38 L 22 14 L 8 26 Z" fill="#8a96a3" stroke="#2e3436" stroke-width="1.5" stroke-linejoin="round"/>
+  <!-- U section (front face) -->
+  <path d="M 22 14 L 52 14 L 52 38 L 22 38 Z M 27 14 L 27 32 L 47 32 L 47 14 Z"
+        fill="#c4ccd4" fill-rule="evenodd" stroke="#2e3436" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M 22 14 L 8 26 M 27 14 L 13 26" fill="none" stroke="#2e3436" stroke-width="1.5"/>
+  <!-- check mark -->
+  <circle cx="46" cy="46" r="13" fill="#4e9a06" stroke="#2e3436" stroke-width="1.5"/>
+  <path d="M 39 46 L 44 51 L 53 41" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

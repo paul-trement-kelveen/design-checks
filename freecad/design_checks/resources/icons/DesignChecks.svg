@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- a part drawn as a block -->
+  <path d="M 8 22 L 28 10 L 52 18 L 32 30 Z" fill="#dfe4ea" stroke="#2e3436" stroke-width="1.5"
+        stroke-linejoin="round"/>
+  <path d="M 8 22 L 32 30 L 32 54 L 8 46 Z" fill="#c4ccd4" stroke="#2e3436" stroke-width="1.5"
+        stroke-linejoin="round"/>
+  <path d="M 32 30 L 52 18 L 52 32" fill="#aab4be" stroke="#2e3436" stroke-width="1.5"
+        stroke-linejoin="round"/>
+  <!-- check mark -->
+  <circle cx="46" cy="44" r="14" fill="#4e9a06" stroke="#2e3436" stroke-width="1.5"/>
+  <path d="M 39 44 L 44 49 L 53.5 38.5" fill="none" stroke="#ffffff" stroke-width="4"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

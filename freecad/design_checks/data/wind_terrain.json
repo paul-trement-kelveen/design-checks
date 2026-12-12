@@ -1,0 +1,46 @@
+{
+  "format": "design-checks/wind-terrain",
+  "format_version": 1,
+  "note": "Terrain categories and recommended values of EN 1991-1-4:2005, section 4. National annexes may change them (and some replace the terrain categories): use the values of the annex that applies to your site. The fundamental basic wind velocity vb,0 and the net pressure coefficient cp,net are not here: the user gives them.",
+  "terrain_categories": [
+    {
+      "name": "0",
+      "description": "sea or coastal area exposed to the open sea",
+      "z0_m": {"value": 0.003, "source": "EN 1991-1-4:2005 Table 4.1"},
+      "zmin_m": {"value": 1.0, "source": "EN 1991-1-4:2005 Table 4.1"}
+    },
+    {
+      "name": "I",
+      "description": "lakes or flat area with negligible vegetation",
+      "z0_m": {"value": 0.01, "source": "EN 1991-1-4:2005 Table 4.1"},
+      "zmin_m": {"value": 1.0, "source": "EN 1991-1-4:2005 Table 4.1"}
+    },
+    {
+      "name": "II",
+      "description": "low vegetation, isolated obstacles",
+      "z0_m": {"value": 0.05, "source": "EN 1991-1-4:2005 Table 4.1"},
+      "zmin_m": {"value": 2.0, "source": "EN 1991-1-4:2005 Table 4.1"}
+    },
+    {
+      "name": "III",
+      "description": "regular cover of vegetation or buildings",
+      "z0_m": {"value": 0.3, "source": "EN 1991-1-4:2005 Table 4.1"},
+      "zmin_m": {"value": 5.0, "source": "EN 1991-1-4:2005 Table 4.1"}
+    },
+    {
+      "name": "IV",
+      "description": "at least 15 % of the surface covered with buildings higher than 15 m",
+      "z0_m": {"value": 1.0, "source": "EN 1991-1-4:2005 Table 4.1"},
+      "zmin_m": {"value": 10.0, "source": "EN 1991-1-4:2005 Table 4.1"}
+    }
+  ],
+  "parameters": {
+    "z0_II_m": {"value": 0.05, "source": "EN 1991-1-4:2005 expression (4.5): roughness length of terrain category II"},
+    "z_max_m": {"value": 200.0, "source": "EN 1991-1-4:2005 4.3.2(1): maximum height of expression (4.4)"},
+    "rho_air_kg_m3": {"value": 1.25, "source": "EN 1991-1-4:2005 note to 4.5(1), recommended value"},
+    "k_i": {"value": 1.0, "source": "EN 1991-1-4:2005 note to 4.4(1), recommended value of the turbulence factor"},
+    "c_dir": {"value": 1.0, "source": "EN 1991-1-4:2005 notes to 4.2(2)P, recommended value of the directional factor"},
+    "c_season": {"value": 1.0, "source": "EN 1991-1-4:2005 notes to 4.2(2)P, recommended value of the season factor"},
+    "c_o": {"value": 1.0, "source": "EN 1991-1-4:2005 4.3.3: orography factor 1.0 unless Annex A.3 applies"}
+  }
+}

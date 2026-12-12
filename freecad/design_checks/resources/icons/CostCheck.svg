@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- a block (the part) -->
+  <path d="M 6 30 L 22 22 L 38 30 L 22 38 Z" fill="#c4ccd4" stroke="#2e3436" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M 6 30 L 6 48 L 22 56 L 22 38 Z" fill="#8a96a3" stroke="#2e3436" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M 22 38 L 22 56 L 38 48 L 38 30 Z" fill="#a7b1bb" stroke="#2e3436" stroke-width="1.5" stroke-linejoin="round"/>
+  <!-- a stack of coins (the cost) -->
+  <ellipse cx="48" cy="50" rx="12" ry="4.5" fill="#e0a526" stroke="#7a5a10" stroke-width="1.5"/>
+  <path d="M 36 44 L 36 50 A 12 4.5 0 0 0 60 50 L 60 44" fill="#e0a526" stroke="#7a5a10" stroke-width="1.5"/>
+  <ellipse cx="48" cy="44" rx="12" ry="4.5" fill="#f2c14e" stroke="#7a5a10" stroke-width="1.5"/>
+  <path d="M 36 36 L 36 44 A 12 4.5 0 0 0 60 44 L 60 36" fill="#e0a526" stroke="#7a5a10" stroke-width="1.5"/>
+  <ellipse cx="48" cy="36" rx="12" ry="4.5" fill="#f2c14e" stroke="#7a5a10" stroke-width="1.5"/>
+  <path d="M 36 28 L 36 36 A 12 4.5 0 0 0 60 36 L 60 28" fill="#e0a526" stroke="#7a5a10" stroke-width="1.5"/>
+  <ellipse cx="48" cy="28" rx="12" ry="4.5" fill="#f2c14e" stroke="#7a5a10" stroke-width="1.5"/>
+</svg>

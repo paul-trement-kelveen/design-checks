@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Linear elastic materials with a yield (0.2 % proof) strength.
+
+The predefined materials are read from a materials data file (by default
+data/materials.json, shipped with the extension). They carry the
+characteristic values of the design standards cited in the file, each
+value with its source. They are minimum values for the product form and
+thickness range named; check that your part is in that range, or use a
+custom Material.
+"""
+
+import math
+from dataclasses import dataclass
+
+from .. import datafiles
+
+DEFAULT_FILE = datafiles.default_path("materials.json")
+FORMAT = "design-checks/materials"
+
+
+@dataclass(frozen=True)
+class Material:
+    name: str
+    youngs_modulus_mpa: float
+    poisson_ratio: float
+    density_kg_m3: float
+    yield_strength_mpa: float
+    source: str = "user"
+
+    def __post_init__(self):
+        for attr in ("youngs_modulus_mpa", "density_kg_m3", "yield_strength_mpa"):
+            v = getattr(self, attr)
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) \
+                    or v <= 0:
+                raise ValueError("%s must be a number > 0, got %r" % (attr, v))
+        nu = self.poisson_ratio
+        if isinstance(nu, bool) or not isinstance(nu, (int, float)) or not 0.0 <= nu < 0.5:
+            raise ValueError("poisson_ratio must be in [0, 0.5), got %r" % (nu,))
+
+
+class MaterialsFileError(datafiles.DataFileError):
+    what = "materials data"
+
+
+class MaterialSet:
+    """Materials of one data file: `materials` (name -> Material, in the
+    order of the file), `aliases` (short name -> full name), `value_sources`
+    (name -> {property: source}) and the file path in `source`."""
+
+    def __init__(self, materials, aliases, value_sources=None, source=""):
+        self.materials = materials
+        self.aliases = aliases
+        self.value_sources = value_sources or {}
+        self.source = source
+
+    def get(self, name_or_material):
+        """Material from a Material, a full name or an alias (case-insensitive).
+        Raises ValueError otherwise."""
+        if isinstance(name_or_material, Material):
+            return name_or_material
+        key = str(name_or_material).strip()
+        if key in self.materials:
+            return self.materials[key]
+        for alias, full in self.aliases.items():
+            if alias.lower() == key.lower():
+                return self.materials[full]
+        for full in self.materials:
+            if full.lower() == key.lower():
+                return self.materials[full]
+        raise ValueError("unknown material %r: use one of %s, or a Material(...)"
+                         % (name_or_material, ", ".join(sorted(self.aliases))))
+
+
+_PROPERTIES = ("youngs_modulus_mpa", "poisson_ratio", "density_kg_m3", "yield_strength_mpa")
+
+
+def _poisson(value):
+    if not datafiles.is_number(value):
+        return "expected a number"
+    return "" if 0.0 <= value < 0.5 else "must be in [0, 0.5)"
+
+
+def parse_materials(raw, source=""):
+    """Validate a decoded materials file and return a MaterialSet."""
+    errors = []
+    if not datafiles.header(raw, FORMAT, errors, required=["materials"]):
+        raise MaterialsFileError(errors, source)
+    materials, aliases, value_sources = {}, {}, {}
+    for i, entry in enumerate(datafiles.entries(raw, "materials", errors)):
+        path = "materials[%d]" % i
+        if not datafiles.keys(entry, path, ["name", "source"] + list(_PROPERTIES),
+                              ["aliases", "note"], errors):
+            continue
+        n = len(errors)
+        name = datafiles.text(entry, "name", path, errors, required=True)
+        summary = datafiles.text(entry, "source", path, errors, required=True)
+        values, sources = {}, {}
+        for prop in _PROPERTIES:
+            check = _poisson if prop == "poisson_ratio" else datafiles.positive
+            v, s = datafiles.sourced(entry, prop, path, errors, check)
+            values[prop], sources[prop] = (float(v) if v is not None else None), s
+        names = entry.get("aliases", [])
+        if not isinstance(names, list) or not all(isinstance(a, str) and a.strip()
+                                                  for a in names):
+            errors.append("%s.aliases: expected a list of non-empty strings, got %s"
+                          % (path, datafiles.show(names)))
+            names = []
+        if name is not None and name in materials:
+            errors.append("%s.name: duplicate '%s'" % (path, name))
+        for a in names:
+            if a in aliases:
+                errors.append("%s.aliases: duplicate alias '%s'" % (path, a))
+        if len(errors) > n:
+            continue
+        materials[name] = Material(name, values["youngs_modulus_mpa"], values["poisson_ratio"],
+                                   values["density_kg_m3"], values["yield_strength_mpa"],
+                                   summary)
+        value_sources[name] = sources
+        for a in names:
+            aliases[a] = name
+    if errors:
+        raise MaterialsFileError(errors, source)
+    return MaterialSet(materials, aliases, value_sources, source)
+
+
+def load_materials(path=None):
+    """Read a materials data file; None: the file shipped with the extension."""
+    path = path or DEFAULT_FILE
+    return parse_materials(datafiles.read_json(path, MaterialsFileError), str(path))
+
+
+DEFAULT = load_materials()
+
+# The shipped materials (name -> Material) and their short aliases.
+MATERIALS = DEFAULT.materials
+ALIASES = DEFAULT.aliases
+
+
+def material(name_or_material, materials=None):
+    """Return a Material from a Material, a full name or an alias
+    (case-insensitive), looked up in `materials` (a MaterialSet; None: the
+    shipped materials). Raises ValueError otherwise."""
+    return (materials or DEFAULT).get(name_or_material)

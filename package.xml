@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
+  <name>Design Checks</name>
+  <description>First-pass engineering checks of a part in one workbench: manufacturability of an extruded aluminium profile against published guide values, a solid part under a uniform wind pressure (EN 1991-1-4, linear elastic FEM with Gmsh and CalculiX), and mass and estimated cost price of an assembly from a cost data file of your own. Reference values are JSON data files, each value with its source.</description>
+  <version>0.1.0</version>
+  <date>2026-12-12</date>
+  <maintainer email="">Design Checks contributors</maintainer>
+  <license file="LICENSE">LGPL-2.1-or-later</license>
+  <icon>freecad/design_checks/resources/icons/DesignChecks.svg</icon>
+  <content>
+    <workbench>
+      <name>Design Checks</name>
+      <classname>DesignChecksWorkbench</classname>
+      <subdirectory>./</subdirectory>
+      <icon>freecad/design_checks/resources/icons/DesignChecks.svg</icon>
+      <freecadmin>1.1.0</freecadmin>
+      <pythonmin>3.8</pythonmin>
+      <tag>extrusion</tag>
+      <tag>aluminium</tag>
+      <tag>wind</tag>
+      <tag>FEM</tag>
+      <tag>Eurocode</tag>
+      <tag>structural</tag>
+      <tag>cost</tag>
+      <tag>BOM</tag>
+      <tag>manufacturing</tag>
+      <tag>DFM</tag>
+    </workbench>
+  </content>
+</package>
