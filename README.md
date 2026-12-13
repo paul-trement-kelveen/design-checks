@@ -168,7 +168,11 @@ rejected. Terrain categories and the default factors come from the wind
 terrain data file (shipped: the recommended values of the standard).
 **National annexes change these values**; `vb,0` and `cp,net` are always
 yours. In `peak_velocity_pressure`, a factor left to None takes the value
-of the data file.
+of the data file; for `kI`, a terrain category of the file may give its
+own `k_i` (the French annex makes `kI` depend on `z0`), which then replaces
+the file's `parameters.k_i` for that category, and the result notes it. In
+the panel, the `kI` box takes the value of the terrain category chosen; a
+value you typed yourself is kept when you change the category.
 
 What it does not do: linear elastic, small displacement, static analysis
 only; no buckling, fatigue, dynamic effect, plasticity, contact,
@@ -406,6 +410,7 @@ Shipped in `freecad/design_checks/data/`:
 | `extrusion_limits.json` | limits of the extrusion check: Australian Aluminium Council *Aluminium Extrusion Manual* (2023) and Aluminum Extruders Council *Extrusion Design Tips* | extrusion |
 | `materials.json` | E, nu, density, yield strength, thermal expansion coefficient and thermal conductivity of EN AW-6060 T66, EN AW-6063 T6, S235, 1.4301 (EN 1999-1-1, EN 1999-1-2, EN 1993-1-1, EN 1993-1-2, EN 1993-1-4, EN 1991-1-1, EN 10088-1) | wind, thermal, torsion |
 | `wind_terrain.json` | terrain categories (Table 4.1) and recommended values of EN 1991-1-4:2005 | wind |
+| `wind_terrain_fr.example.json` | example: terrain categories 0, II, IIIa, IIIb, IV of the French annex NF EN 1991-1-4/NA with `kI` per category, **taken from public reproductions of the annex, not from the annex itself: check before use** | wind (choose it in `Data files...`) |
 | `cost.example.json` | example cost data, **placeholder prices, not real prices** | cost |
 
 `Design Checks > Data files...` shows the file each tool reads and lets
@@ -451,9 +456,17 @@ its clause in the file (EN 1999-1-1 3.2.5, EN 1999-1-2 3.3.1.3, EN 1993-1-1
 10088-1, as the file says); the other values are unchanged.
 
 `design-checks/wind-terrain`: `terrain_categories`, a list of `{"name",
-"description" (optional), "z0_m", "zmin_m"}` (order = order in the panel),
-and `parameters` with `z0_II_m`, `z_max_m`, `rho_air_kg_m3`, `k_i`,
-`c_dir`, `c_season`, `c_o` (all > 0).
+"description" (optional), "z0_m", "zmin_m", "k_i" (optional)}` (order =
+order in the panel), and `parameters` with `z0_II_m`, `z_max_m`,
+`rho_air_kg_m3`, `k_i`, `c_dir`, `c_season`, `c_o` (all > 0). The optional
+`k_i` of a category (sourced, > 0) is its turbulence factor: it replaces
+`parameters.k_i` for that category only; an explicit `k_i` given to
+`peak_velocity_pressure` still wins. `wind_terrain_fr.example.json` uses it
+for the French annex, `kI = 1 - 2e-4 (log10(z0) + 3)^6` evaluated at each
+`z0`, with `rho = 1.225 kg/m3` and no basic wind velocity; its values come
+from public reproductions of NF EN 1991-1-4/NA, not from the annex itself
+(and `zmin` = 1 m of category 0 from EN 1991-1-4 Table 4.1), as each
+source in the file says: check them against the annex before use.
 
 `design-checks/extrusion-limits`: `limits`, an object whose keys are the
 fields below, all optional (a missing field gives no limit: status

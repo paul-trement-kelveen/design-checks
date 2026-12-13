@@ -15,8 +15,9 @@ workbench.
 - freecad.design_checks.cost: mass and estimated cost price of a part or
   an assembly from a cost data file (assign, estimate).
 
-The reference values (extrusion limits, materials, wind terrain, example
-cost data) are JSON files in the `data` folder of this package, each value
+The reference values (extrusion limits, materials, wind terrain, an
+example wind terrain file for the French annex, example cost data) are
+JSON files in the `data` folder of this package, each value
 with its source; preferences let the user choose files of their own.
 
 Importing this package, its `core` and the five tool modules does not

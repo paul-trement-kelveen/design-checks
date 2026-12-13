@@ -1,0 +1,51 @@
+{
+  "format": "design-checks/wind-terrain",
+  "format_version": 1,
+  "note": "EXAMPLE, NOT CHECKED AGAINST THE ANNEX: terrain categories and values of the French national annex NF EN 1991-1-4/NA, as reproduced in public summaries. The annex itself was not read: check every value against it before use. The turbulence factor kI depends on the terrain in this annex, kI = 1 - 2e-4 (log10(z0) + 3)^6, evaluated here at z0 of each category. The fundamental basic wind velocity vb,0 (wind map of the annex) and the net pressure coefficient cp,net are not here: the user gives them.",
+  "terrain_categories": [
+    {
+      "name": "0",
+      "description": "sea or coastal area exposed to the open sea",
+      "z0_m": {"value": 0.005, "source": "NF EN 1991-1-4/NA, Table 4.1(NA), as reproduced in public summaries; the annex itself was not read: check against it before use"},
+      "zmin_m": {"value": 1.0, "source": "1 m taken from EN 1991-1-4:2005 Table 4.1; not confirmed for the French annex"},
+      "k_i": {"value": 1.0, "source": "NF EN 1991-1-4/NA formula kI = 1 - 2e-4 (log10(z0) + 3)^6 evaluated at z0 = 0.005 m (0.99998, rounded to 4 decimals); formula read in a public reproduction of the annex, not in the annex itself: check against it before use"}
+    },
+    {
+      "name": "II",
+      "description": "open country, low vegetation, isolated obstacles",
+      "z0_m": {"value": 0.05, "source": "NF EN 1991-1-4/NA, Table 4.1(NA), as reproduced in public summaries; the annex itself was not read: check against it before use"},
+      "zmin_m": {"value": 2.0, "source": "NF EN 1991-1-4/NA, Table 4.1(NA), as reproduced in public summaries; the annex itself was not read: check against it before use"},
+      "k_i": {"value": 0.9952, "source": "NF EN 1991-1-4/NA formula kI = 1 - 2e-4 (log10(z0) + 3)^6 evaluated at z0 = 0.05 m, rounded to 4 decimals; formula read in a public reproduction of the annex, not in the annex itself: check against it before use"}
+    },
+    {
+      "name": "IIIa",
+      "description": "countryside with hedges, scattered buildings, vineyards, bocage",
+      "z0_m": {"value": 0.2, "source": "NF EN 1991-1-4/NA, Table 4.1(NA), as reproduced in public summaries; the annex itself was not read: check against it before use"},
+      "zmin_m": {"value": 5.0, "source": "NF EN 1991-1-4/NA, Table 4.1(NA), as reproduced in public summaries; the annex itself was not read: check against it before use"},
+      "k_i": {"value": 0.9703, "source": "NF EN 1991-1-4/NA formula kI = 1 - 2e-4 (log10(z0) + 3)^6 evaluated at z0 = 0.2 m, rounded to 4 decimals; formula read in a public reproduction of the annex, not in the annex itself: check against it before use"}
+    },
+    {
+      "name": "IIIb",
+      "description": "urbanised or industrial areas, dense bocage, orchards",
+      "z0_m": {"value": 0.5, "source": "NF EN 1991-1-4/NA, Table 4.1(NA), as reproduced in public summaries; the annex itself was not read: check against it before use"},
+      "zmin_m": {"value": 9.0, "source": "NF EN 1991-1-4/NA, Table 4.1(NA), as reproduced in public summaries; the annex itself was not read: check against it before use"},
+      "k_i": {"value": 0.9227, "source": "NF EN 1991-1-4/NA formula kI = 1 - 2e-4 (log10(z0) + 3)^6 evaluated at z0 = 0.5 m, rounded to 4 decimals; formula read in a public reproduction of the annex, not in the annex itself: check against it before use"}
+    },
+    {
+      "name": "IV",
+      "description": "urban areas with at least 15 % of the surface covered with buildings higher than 15 m, forests",
+      "z0_m": {"value": 1.0, "source": "NF EN 1991-1-4/NA, Table 4.1(NA), as reproduced in public summaries; the annex itself was not read: check against it before use"},
+      "zmin_m": {"value": 15.0, "source": "NF EN 1991-1-4/NA, Table 4.1(NA), as reproduced in public summaries; the annex itself was not read: check against it before use"},
+      "k_i": {"value": 0.8542, "source": "NF EN 1991-1-4/NA formula kI = 1 - 2e-4 (log10(z0) + 3)^6 evaluated at z0 = 1.0 m (exactly 0.8542); formula read in a public reproduction of the annex, not in the annex itself: check against it before use"}
+    }
+  ],
+  "parameters": {
+    "z0_II_m": {"value": 0.05, "source": "EN 1991-1-4:2005 expression (4.5): roughness length of terrain category II, the same in the French annex as reproduced in public summaries"},
+    "z_max_m": {"value": 200.0, "source": "EN 1991-1-4:2005 4.3.2(1): maximum height of expression (4.4)"},
+    "rho_air_kg_m3": {"value": 1.225, "source": "NF EN 1991-1-4/NA, note to 4.5(1), as reproduced in public summaries; the annex itself was not read: check against it before use"},
+    "k_i": {"value": 1.0, "source": "EN 1991-1-4:2005 note to 4.4(1), recommended value; not used here, every category of this file gives its own k_i"},
+    "c_dir": {"value": 1.0, "source": "1.0, recommended value of EN 1991-1-4:2005 4.2(2)P; the French annex was not read: check its directional factor for the site before use"},
+    "c_season": {"value": 1.0, "source": "1.0, recommended value of EN 1991-1-4:2005 4.2(2)P; the French annex was not read: check its season factor before use"},
+    "c_o": {"value": 1.0, "source": "EN 1991-1-4:2005 4.3.3: orography factor 1.0 unless orography applies; check the rule of the French annex for the site"}
+  }
+}

@@ -98,7 +98,13 @@ class WindCheckTaskPanel(ui.ResultPanel):
         self.cdir = _spin(prm.c_dir, 0.01, 2.0, 3)
         self.cseason = _spin(prm.c_season, 0.01, 2.0, 3)
         self.co = _spin(prm.c_o, 0.01, 3.0, 3)
-        self.ki = _spin(prm.k_i, 0.01, 3.0, 3)
+        # kI follows the terrain category (its "k_i" in the data file, else
+        # parameters.k_i) as long as the user has not typed another value.
+        self._ki_default = prm.category_k_i(self.terrain.currentText())
+        self.ki = _spin(self._ki_default, 0.01, 3.0, 4)
+        self.ki.setToolTip("Turbulence factor kI. Default: the value of the terrain category "
+                           "in the wind data file; a value you type is kept when the "
+                           "terrain changes.")
         self.rho = _spin(prm.rho_air, 0.5, 2.0, 3, "kg/m3")
         self.cp = _spin(1.0, -10.0, 10.0, 3)
         self.cp.setToolTip("Net pressure coefficient of the element (EN 1991-1-4 "
@@ -110,7 +116,9 @@ class WindCheckTaskPanel(ui.ResultPanel):
                          ("cp,net (yours)", self.cp)):
             form.addRow(label, w)
             self.wind_widgets.append(w)
-            if isinstance(w, QtWidgets.QComboBox):
+            if w is self.terrain:
+                w.currentIndexChanged.connect(self._terrain_changed)
+            elif isinstance(w, QtWidgets.QComboBox):
                 w.currentIndexChanged.connect(self._update_wind)
             else:
                 w.valueChanged.connect(self._update_wind)
@@ -206,11 +214,28 @@ class WindCheckTaskPanel(ui.ResultPanel):
                                                 if self.loaded else "none"))
         self.head.setText("")
 
+    def _ki_is_default(self):
+        # the spin box keeps 4 decimals: compare at that precision
+        return abs(self.ki.value() - round(self._ki_default, 4)) < 0.5e-4
+
+    def _terrain_changed(self, *_args):
+        """kI takes the value of the new category, unless the user changed it."""
+        new_default = self.params.category_k_i(self.terrain.currentText())
+        if self._ki_is_default():
+            self.ki.blockSignals(True)
+            self.ki.setValue(new_default)
+            self.ki.blockSignals(False)
+        self._ki_default = new_default
+        self._update_wind()
+
     def _wind(self):
+        # kI left at the category value: None, so that the exact value of the
+        # data file is used and its origin noted in the result.
+        k_i = None if self._ki_is_default() else self.ki.value()
         return peak_velocity_pressure(
             z=self.z.value(), vb0=self.vb0.value(), terrain=self.terrain.currentText(),
             cdir=self.cdir.value(), cseason=self.cseason.value(), co=self.co.value(),
-            k_i=self.ki.value(), rho=self.rho.value(), cp_net=self.cp.value(),
+            k_i=k_i, rho=self.rho.value(), cp_net=self.cp.value(),
             parameters=self.params)
 
     def _update_wind(self, *_args):
@@ -223,7 +248,8 @@ class WindCheckTaskPanel(ui.ResultPanel):
             return
         try:
             w = self._wind()
-            text = "qp(z) = %.1f Pa, net pressure = %.1f Pa" % (w.qp, w.net_pressure)
+            text = "qp(z) = %.1f Pa (kI = %g), net pressure = %.1f Pa" % (
+                w.qp, w.k_i, w.net_pressure)
             if w.notes:
                 text += "<br>" + "<br>".join(w.notes)
         except ValueError as exc:
