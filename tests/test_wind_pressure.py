@@ -225,12 +225,12 @@ class FrenchAnnexExample(unittest.TestCase):
 
     def test_loads(self):
         w = self.w
-        self.assertEqual(list(w.terrain_categories), ["0", "II", "IIIA", "IIIB", "IV"])
+        self.assertEqual(list(w.terrain_categories), ["0", "II", "IIIa", "IIIb", "IV"])
         self.assertEqual(w.terrain_categories, {"0": (0.005, 1.0), "II": (0.05, 2.0),
-                                                "IIIA": (0.2, 5.0), "IIIB": (0.5, 9.0),
+                                                "IIIa": (0.2, 5.0), "IIIb": (0.5, 9.0),
                                                 "IV": (1.0, 15.0)})
-        self.assertEqual(w.terrain_k_i, {"0": 1.0, "II": 0.9952, "IIIA": 0.9703,
-                                         "IIIB": 0.9227, "IV": 0.8542})
+        self.assertEqual(w.terrain_k_i, {"0": 1.0, "II": 0.9952, "IIIa": 0.9703,
+                                         "IIIb": 0.9227, "IV": 0.8542})
         self.assertEqual((w.rho_air, w.z0_ii, w.z_max, w.c_dir, w.c_season, w.c_o),
                          (1.225, 0.05, 200.0, 1.0, 1.0, 1.0))
         # kI = 1 - 2e-4 (log10(z0) + 3)^6 at z0, to 4 decimals

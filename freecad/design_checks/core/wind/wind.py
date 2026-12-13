@@ -89,7 +89,7 @@ def parse_wind_parameters(raw, source=""):
         zmin, s1 = datafiles.sourced(entry, "zmin_m", path, errors, datafiles.positive)
         k_i, s2 = datafiles.sourced(entry, "k_i", path, errors, datafiles.positive,
                                     required=False)
-        if name is not None and name.strip().upper() in categories:
+        if name is not None and name.strip().upper() in (k.upper() for k in categories):
             errors.append("%s.name: duplicate '%s'" % (path, name))
         if (len(errors) == n and z0 is not None and zmin is not None
                 and not float(zmin) > float(z0)):
@@ -98,7 +98,7 @@ def parse_wind_parameters(raw, source=""):
                           % (path, float(z0), float(zmin)))
         if len(errors) > n:
             continue
-        key = name.strip().upper()
+        key = name.strip()   # kept as written ("IIIa"); looked up case-insensitively
         categories[key] = (float(z0), float(zmin))
         descriptions[key] = description or ""
         sources[key + ".z0_m"], sources[key + ".zmin_m"] = s0, s1
@@ -149,8 +149,9 @@ def _category_key(category, parameters):
         names = list(table)
         if 0 <= category < len(names):
             category = names[category]
-    key = str(category).strip().upper()
-    if key not in table:
+    asked = str(category).strip().upper()
+    key = next((k for k in table if k.upper() == asked), None)
+    if key is None:
         raise ValueError("unknown terrain category %r: expected one of %s"
                          % (category, ", ".join(table)))
     return key
@@ -255,7 +256,7 @@ def peak_velocity_pressure(z, vb0, terrain="II", cdir=None, cseason=None, co=Non
     notes = []
     if k_i_from_category:
         notes.append("kI = %g of terrain category %s, from the wind data file"
-                     % (k_i, str(terrain).strip().upper()))
+                     % (k_i, _category_key(terrain, prm)))
     if z > z_max:
         raise ValueError("z = %g m is above zmax = %g m, where the roughness factor "
                          "of EN 1991-1-4 (4.4) does not apply" % (z, z_max))
@@ -275,7 +276,7 @@ def peak_velocity_pressure(z, vb0, terrain="II", cdir=None, cseason=None, co=Non
     iv = k_i / (co * ln_z)                          # (4.7), zmin <= z <= zmax
     qp = (1.0 + 7.0 * iv) * 0.5 * rho * vm ** 2     # (4.8)
 
-    result = WindPressure(terrain=str(terrain).strip().upper(), z=z, z_used=z_used, z0=z0,
+    result = WindPressure(terrain=_category_key(terrain, prm), z=z, z_used=z_used, z0=z0,
                           zmin=zmin, vb0=vb0, vb=vb, kr=kr, cr=cr, co=co, vm=vm, iv=iv,
                           rho=rho, qp=qp, notes=notes, k_i=k_i)
     if cp_net is not None:
