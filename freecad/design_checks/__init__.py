@@ -26,7 +26,7 @@ import FreeCAD: the engines can be used and tested without it.
 
 import os
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ICON_DIR = os.path.join(_HERE, "resources", "icons")

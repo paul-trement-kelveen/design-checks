@@ -20,7 +20,7 @@ structural design by a qualified engineer or a supplier's quote.
 
 ## Status and known limits
 
-Version 0.1.0, first public release. Tested on FreeCAD 1.1 and 26.3 (the
+Version 0.2.0. Tested on FreeCAD 1.1 and 26.3 (the
 automated tests also pass on 1.0), on Windows only; Linux and macOS have
 not been tried.
 

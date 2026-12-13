@@ -2,15 +2,15 @@
 <package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
   <name>Design Checks</name>
   <description>First-pass engineering checks of a part in one workbench: manufacturability of an extruded aluminium profile against published guide values, a solid part under a uniform wind pressure (EN 1991-1-4), under a temperature change (uniform, or temperatures on 2 faces, bonded materials allowed) and under a torque, by linear elastic FEM with Gmsh and CalculiX, and mass and estimated cost price of an assembly from a cost data file of your own. Reference values are JSON data files, each value with its source.</description>
-  <version>0.1.0</version>
-  <date>2026-12-12</date>
+  <version>0.2.0</version>
+  <date>2026-12-13</date>
   <maintainer email="226392940+paul-trement-kelveen@users.noreply.github.com">Design Checks contributors</maintainer>
   <author email="226392940+paul-trement-kelveen@users.noreply.github.com">Paul Trément</author>
   <!-- Copyright (C) 2026 Paul Trément -->
   <license file="LICENSE">LGPL-2.1-or-later</license>
   <url type="repository" branch="main">https://github.com/paul-trement-kelveen/design-checks</url>
   <url type="bugtracker">https://github.com/paul-trement-kelveen/design-checks/issues</url>
-  <url type="readme">https://github.com/paul-trement-kelveen/design-checks/blob/main/README.md</url>
+  <url type="readme">https://github.com/paul-trement-kelveen/design-checks/raw/main/README.md</url>
   <icon>freecad/design_checks/resources/icons/DesignChecks.svg</icon>
   <content>
     <workbench>
